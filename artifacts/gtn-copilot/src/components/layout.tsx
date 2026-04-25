@@ -1,6 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Activity, LayoutDashboard, LineChart, SlidersHorizontal, Bell } from "lucide-react";
+import { Activity, LayoutDashboard, SlidersHorizontal, Bell, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NavItem = ({
@@ -8,74 +8,106 @@ const NavItem = ({
   icon: Icon,
   label,
   active,
+  collapsed,
 }: {
   href: string;
   icon: React.ElementType;
   label: string;
   active: boolean;
+  collapsed: boolean;
 }) => (
   <Link href={href}>
     <div
+      title={collapsed ? label : undefined}
       className={cn(
         "flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md transition-colors cursor-pointer",
+        collapsed ? "justify-center" : "",
         active
           ? "bg-primary/10 text-primary"
           : "text-muted-foreground hover:bg-muted hover:text-foreground"
       )}
     >
-      <Icon className="h-4 w-4" />
-      {label}
+      <Icon className="h-4 w-4 shrink-0" />
+      {!collapsed && <span>{label}</span>}
     </div>
   </Link>
 );
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
+  const [collapsed, setCollapsed] = useState(false);
 
   return (
     <div className="flex h-screen bg-background text-foreground overflow-hidden font-sans">
       {/* Sidebar */}
-      <div className="w-64 border-r border-border bg-card flex flex-col">
-        <div className="p-4 border-b border-border flex items-center gap-2">
-          <div className="bg-primary/20 p-1.5 rounded-md">
+      <div
+        className={cn(
+          "border-r border-border bg-card flex flex-col transition-all duration-200 shrink-0",
+          collapsed ? "w-14" : "w-64"
+        )}
+      >
+        {/* Logo + toggle */}
+        <div className="h-14 border-b border-border flex items-center px-3 gap-2 shrink-0">
+          <div className="bg-primary/20 p-1.5 rounded-md shrink-0">
             <Activity className="h-5 w-5 text-primary" />
           </div>
-          <div>
-            <h1 className="font-semibold text-sm tracking-tight text-foreground">GTN Reserves</h1>
-            <p className="text-[10px] text-muted-foreground font-mono uppercase tracking-wider">AI Co-Pilot</p>
-          </div>
+          {!collapsed && (
+            <div className="flex-1 min-w-0">
+              <h1 className="font-semibold text-sm tracking-tight text-foreground truncate">GTN Reserves</h1>
+              <p className="text-[10px] text-muted-foreground font-mono uppercase tracking-wider">AI Co-Pilot</p>
+            </div>
+          )}
+          <button
+            onClick={() => setCollapsed((c) => !c)}
+            className="ml-auto p-1.5 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors shrink-0"
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="h-4 w-4" />
+            ) : (
+              <PanelLeftClose className="h-4 w-4" />
+            )}
+          </button>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1">
+        <nav className="flex-1 p-2 space-y-1">
           <NavItem
             href="/"
             icon={LayoutDashboard}
             label="Dashboard"
             active={location === "/"}
+            collapsed={collapsed}
           />
           <NavItem
             href="/alerts"
             icon={Bell}
             label="Alerts Feed"
             active={location.startsWith("/alerts")}
+            collapsed={collapsed}
           />
           <NavItem
             href="/scenario"
             icon={SlidersHorizontal}
             label="Scenario Planner"
             active={location === "/scenario"}
+            collapsed={collapsed}
           />
         </nav>
 
-        <div className="p-4 border-t border-border">
-          <div className="flex items-center gap-3">
-            <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center text-xs font-mono border border-border">
+        <div className={cn("p-3 border-t border-border", collapsed ? "flex justify-center" : "")}>
+          <div className={cn("flex items-center gap-3", collapsed ? "justify-center" : "")}>
+            <div
+              className="h-8 w-8 rounded-full bg-muted flex items-center justify-center text-xs font-mono border border-border shrink-0"
+              title={collapsed ? "Jane Doe — VP Finance" : undefined}
+            >
               JD
             </div>
-            <div>
-              <p className="text-xs font-medium">Jane Doe</p>
-              <p className="text-[10px] text-muted-foreground">VP Finance</p>
-            </div>
+            {!collapsed && (
+              <div>
+                <p className="text-xs font-medium">Jane Doe</p>
+                <p className="text-[10px] text-muted-foreground">VP Finance</p>
+              </div>
+            )}
           </div>
         </div>
       </div>
