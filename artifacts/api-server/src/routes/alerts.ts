@@ -4,6 +4,7 @@ import {
   alertsTable,
   reserveDataTable,
   channelDataTable,
+  monthlyDataTable,
 } from "@workspace/db";
 import { eq, and, desc, sql } from "drizzle-orm";
 import {
@@ -12,7 +13,107 @@ import {
   UpdateAlertStatusParams,
   UpdateAlertStatusBody,
 } from "@workspace/api-zod";
-import { computeDecomposition } from "../lib/decomposition";
+import { computeDecomposition, type VarianceDecomposition } from "../lib/decomposition";
+
+function buildRecommendation(args: {
+  varianceDollars: number;
+  accruedReserve: number;
+  forecastReserve: number;
+  reserveCategoryLabel: string;
+  monthlyGross: number;
+  monthlyTotalReserves: number;
+  decomposition: VarianceDecomposition;
+}) {
+  const {
+    varianceDollars,
+    accruedReserve,
+    forecastReserve,
+    reserveCategoryLabel,
+    monthlyGross,
+    monthlyTotalReserves,
+    decomposition,
+  } = args;
+
+  // Action interpretation:
+  //   varianceDollars > 0 → actual reserves > forecast (under-reserved) → INCREASE reserves → Net Sales DOWN
+  //   varianceDollars < 0 → actual reserves < forecast (over-reserved)  → RELEASE reserves  → Net Sales UP
+  //   varianceDollars === 0 → no adjustment needed; default to RELEASE label (no-op)
+  const action = varianceDollars > 0 ? "INCREASE" : varianceDollars < 0 ? "RELEASE" : "RELEASE";
+  const netSalesImpact = -varianceDollars; // sign-flipped: unfavorable variance reduces net sales
+
+  // Net sales scenarios. Same gross. Total reserves change only by this category's delta.
+  const totalReservesActual = monthlyTotalReserves;
+  const totalReservesForecast = monthlyTotalReserves - varianceDollars;
+  const netSalesActual = monthlyGross - totalReservesActual;
+  const netSalesForecast = monthlyGross - totalReservesForecast;
+  const netSalesActualPct = monthlyGross > 0 ? (netSalesActual / monthlyGross) * 100 : 0;
+  const netSalesForecastPct = monthlyGross > 0 ? (netSalesForecast / monthlyGross) * 100 : 0;
+
+  const actualReserveRatePct = monthlyGross > 0 ? (accruedReserve / monthlyGross) * 100 : 0;
+  const forecastReserveRatePct = monthlyGross > 0 ? (forecastReserve / monthlyGross) * 100 : 0;
+
+  // Top drivers from decomposition
+  const driverLabels: Record<string, string> = {
+    volumeEffect: "Volume change (units)",
+    priceEffect: "Price change (WAC)",
+    channelMixEffect: "Channel mix shift",
+    rateEffect: "Reserve rate change",
+    timingEffect: "Timing of payments",
+  };
+  const driverList: Array<{ label: string; dollars: number }> = (
+    [
+      ["volumeEffect", decomposition.volumeEffect],
+      ["priceEffect", decomposition.priceEffect],
+      ["channelMixEffect", decomposition.channelMixEffect],
+      ["rateEffect", decomposition.rateEffect],
+      ["timingEffect", decomposition.timingEffect],
+    ] as Array<[keyof VarianceDecomposition, number]>
+  )
+    .map(([k, v]) => ({ label: driverLabels[k as string] ?? String(k), dollars: v }))
+    .filter((d) => Math.abs(d.dollars) >= 50_000)
+    .sort((a, b) => Math.abs(b.dollars) - Math.abs(a.dollars))
+    .slice(0, 3);
+
+  // Plain-English rationale grounded in the largest driver
+  const top = driverList[0];
+  const directionWord = (varianceDollars > 0 ? "higher" : "lower");
+  const topDriverPhrase = top
+    ? `${top.label.toLowerCase()} drove ${formatDollarsSimple(Math.abs(top.dollars))} of the variance`
+    : `the actuals came in ${directionWord} than forecast`;
+
+  const actionPhrase = action === "INCREASE"
+    ? `Recommend booking an additional ${formatDollarsSimple(Math.abs(varianceDollars))} in ${reserveCategoryLabel} reserves. This will reduce reported net sales for the period by the same amount.`
+    : `Recommend releasing ${formatDollarsSimple(Math.abs(varianceDollars))} of over-accrued ${reserveCategoryLabel} reserves. This will increase reported net sales for the period by the same amount.`;
+
+  const rationale = `${reserveCategoryLabel} actuals came in ${directionWord} than forecast — ${topDriverPhrase}. ${actionPhrase}`;
+
+  return {
+    action,
+    varianceDollars,
+    netSalesImpact,
+    grossSales: monthlyGross,
+    actualReserve: accruedReserve,
+    forecastReserve,
+    actualReserveRatePct,
+    forecastReserveRatePct,
+    totalReservesActual,
+    totalReservesForecast,
+    netSalesActual,
+    netSalesForecast,
+    netSalesActualPct,
+    netSalesForecastPct,
+    topDrivers: driverList,
+    rationale,
+  };
+}
+
+function formatDollarsSimple(value: number): string {
+  const abs = Math.abs(value);
+  if (abs >= 1e9) return `$${(value / 1e9).toFixed(1)}B`;
+  if (abs >= 1e6) return `$${(value / 1e6).toFixed(1)}M`;
+  if (abs >= 1e3) return `$${(value / 1e3).toFixed(0)}K`;
+  return `$${value.toFixed(0)}`;
+}
 
 const router: IRouter = Router();
 
@@ -92,6 +193,39 @@ router.get("/alerts/:id", async (req, res): Promise<void> => {
     )
     .orderBy(reserveDataTable.month);
 
+  // Pull the period's monthly snapshot for net-sales context
+  const [monthly] = await db
+    .select()
+    .from(monthlyDataTable)
+    .where(
+      and(
+        eq(monthlyDataTable.productCode, alert.productCode),
+        eq(monthlyDataTable.month, alert.month)
+      )
+    );
+
+  // Pull the specific category reserve row so we have the actual accrued + forecast
+  const [reserve] = await db
+    .select()
+    .from(reserveDataTable)
+    .where(
+      and(
+        eq(reserveDataTable.productCode, alert.productCode),
+        eq(reserveDataTable.reserveCategory, alert.reserveCategory),
+        eq(reserveDataTable.month, alert.month)
+      )
+    );
+
+  const recommendation = buildRecommendation({
+    varianceDollars: alert.varianceDollars,
+    accruedReserve: reserve?.accruedReserveDollars ?? 0,
+    forecastReserve: reserve?.forecastReserveDollars ?? 0,
+    reserveCategoryLabel: alert.reserveCategory.replace(/_/g, " "),
+    monthlyGross: monthly?.grossSalesDollars ?? 0,
+    monthlyTotalReserves: monthly?.totalReserveDollars ?? 0,
+    decomposition,
+  });
+
   res.json({
     alert: {
       ...alert,
@@ -102,6 +236,7 @@ router.get("/alerts/:id", async (req, res): Promise<void> => {
     decomposition,
     channelBreakdown,
     monthlyTrend,
+    recommendation,
   });
 });
 

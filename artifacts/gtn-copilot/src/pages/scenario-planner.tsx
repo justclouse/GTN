@@ -27,24 +27,24 @@ export default function ScenarioPlanner() {
   const getCommentary = useGetScenarioCommentary();
 
   const handleCalculate = () => {
-    calculateScenario.mutate(
-      {
-        data: {
-          productCode,
-          covered340bGrowthPct: covered340bGrowthPct[0],
-          medicaidUtilizationShiftPct: medicaidUtilizationShiftPct[0],
-          grossPriceChangePct: grossPriceChangePct[0],
-          commercialRebateRateChange: commercialRebateRateChange[0],
-          copayRedemptionChangePct: copayRedemptionChangePct[0],
-          channelMixShift: channelMixShift[0]
-        }
-      },
-      {
-        onSuccess: (result) => {
-          getCommentary.mutate({ data: { scenarioResult: result } });
-        }
+    calculateScenario.mutate({
+      data: {
+        productCode,
+        covered340bGrowthPct: covered340bGrowthPct[0],
+        medicaidUtilizationShiftPct: medicaidUtilizationShiftPct[0],
+        grossPriceChangePct: grossPriceChangePct[0],
+        commercialRebateRateChange: commercialRebateRateChange[0],
+        copayRedemptionChangePct: copayRedemptionChangePct[0],
+        channelMixShift: channelMixShift[0]
       }
-    );
+    });
+    // Reset any prior commentary so the user has to opt-in for fresh AI output
+    getCommentary.reset();
+  };
+
+  const handleGenerateCommentary = () => {
+    if (!result) return;
+    getCommentary.mutate({ data: { scenarioResult: result } });
   };
 
   const result = calculateScenario.data;
@@ -220,7 +220,7 @@ export default function ScenarioPlanner() {
                 </CardContent>
               </Card>
 
-              {/* AI Commentary */}
+              {/* AI Commentary - click to generate */}
               <Card className="border-primary/20 bg-primary/5">
                 <CardHeader className="pb-3 border-b border-primary/10">
                   <div className="flex items-center justify-between">
@@ -232,20 +232,48 @@ export default function ScenarioPlanner() {
                       AI Generated
                     </Badge>
                   </div>
+                  <CardDescription>Plain-English narrative grounded in the simulation results above</CardDescription>
                 </CardHeader>
-                <CardContent className="pt-4 prose prose-sm dark:prose-invert prose-p:leading-relaxed prose-p:text-muted-foreground max-w-none">
+                <CardContent className="pt-4 max-w-none">
                   {getCommentary.isPending ? (
                     <div className="flex items-center gap-3 text-muted-foreground py-4">
                       <Loader2 className="h-4 w-4 animate-spin" />
                       <span className="font-mono text-sm">Synthesizing impact narrative...</span>
                     </div>
                   ) : commentary ? (
-                    <div className="text-sm space-y-4">
-                      {commentary.narrative.split('\n\n').map((para, i) => (
-                        <p key={i}>{para}</p>
-                      ))}
+                    <div className="space-y-4">
+                      <div className="text-sm space-y-3 prose prose-sm dark:prose-invert prose-p:leading-relaxed prose-p:text-muted-foreground max-w-none">
+                        {commentary.narrative.split('\n\n').map((para, i) => (
+                          <p key={i}>{para}</p>
+                        ))}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-xs"
+                        onClick={handleGenerateCommentary}
+                      >
+                        <Sparkles className="h-3 w-3 mr-1.5" />
+                        Regenerate
+                      </Button>
                     </div>
-                  ) : null}
+                  ) : (
+                    <div className="flex flex-col items-center text-center py-6 space-y-4">
+                      <div className="p-3 bg-primary/10 rounded-full">
+                        <Sparkles className="h-6 w-6 text-primary" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <p className="text-sm font-medium">AI commentary on demand</p>
+                        <p className="text-xs text-muted-foreground max-w-md">
+                          Generate a written summary of how these levers move net sales and reserves. Uses Claude — runs only when you ask.
+                        </p>
+                      </div>
+                      <Button onClick={handleGenerateCommentary} size="sm">
+                        <Sparkles className="h-4 w-4 mr-2" />
+                        Generate Commentary
+                      </Button>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             </>

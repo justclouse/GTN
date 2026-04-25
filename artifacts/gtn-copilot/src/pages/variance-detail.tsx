@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ArrowLeft, CheckCircle, Download, Loader2, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowDown, ArrowUp, CheckCircle, Download, Loader2, Sparkles, AlertCircle } from "lucide-react";
 import {
   ComposedChart,
   Bar,
@@ -16,7 +16,6 @@ import {
   Tooltip,
   ResponsiveContainer,
   ReferenceLine,
-  Line,
 } from "recharts";
 import { cn } from "@/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
@@ -32,8 +31,16 @@ export default function VarianceDetail() {
     query: { enabled: !!alertId, queryKey: getGetAlertQueryKey(alertId) }
   });
 
-  const { data: narrativeData, isLoading: isLoadingNarrative } = useGetVarianceNarrative(alertId, {
-    query: { enabled: !!alertId, queryKey: getGetVarianceNarrativeQueryKey(alertId) }
+  // Click-to-generate: only fetched when the user presses the button
+  const {
+    data: narrativeData,
+    isFetching: isLoadingNarrative,
+    refetch: refetchNarrative,
+  } = useGetVarianceNarrative(alertId, {
+    query: {
+      enabled: false,
+      queryKey: getGetVarianceNarrativeQueryKey(alertId),
+    },
   });
 
   const updateStatus = useUpdateAlertStatus();
@@ -65,6 +72,7 @@ export default function VarianceDetail() {
       <div className="space-y-6">
         <Skeleton className="h-8 w-48" />
         <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-64 w-full" />
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <Skeleton className="h-96 w-full" />
           <Skeleton className="h-96 w-full" />
@@ -73,7 +81,7 @@ export default function VarianceDetail() {
     );
   }
 
-  const { alert, decomposition, channelBreakdown, monthlyTrend } = alertDetail;
+  const { alert, decomposition, channelBreakdown, recommendation } = alertDetail;
 
   const waterfallData = [
     { name: "Volume", value: decomposition.volumeEffect },
@@ -101,6 +109,9 @@ export default function VarianceDetail() {
     }
   };
 
+  const isIncrease = recommendation.action === "INCREASE";
+  const recColor = isIncrease ? "destructive" : "success";
+
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
@@ -125,9 +136,9 @@ export default function VarianceDetail() {
           <Button variant="outline" size="sm" onClick={handleExport}>
             <Download className="h-4 w-4 mr-2" /> Export Memo
           </Button>
-          <Button 
-            variant="default" 
-            size="sm" 
+          <Button
+            variant="default"
+            size="sm"
             onClick={handleMarkReviewed}
             disabled={alert.status === "reviewed" || updateStatus.isPending}
           >
@@ -136,6 +147,139 @@ export default function VarianceDetail() {
           </Button>
         </div>
       </div>
+
+      {/* Recommendation Module — actionable, side-by-side actual vs estimate */}
+      <Card className={cn(
+        "border-2",
+        isIncrease ? "border-destructive/40 bg-destructive/5" : "border-success/40 bg-success/5"
+      )}>
+        <CardHeader className="pb-3">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <AlertCircle className={cn("h-5 w-5", isIncrease ? "text-destructive" : "text-success")} />
+                Recommendation
+              </CardTitle>
+              <CardDescription className="mt-1">{recommendation.rationale}</CardDescription>
+            </div>
+            <div className={cn(
+              "shrink-0 px-4 py-3 rounded-lg border text-right",
+              isIncrease
+                ? "bg-destructive/10 border-destructive/40 text-destructive"
+                : "bg-success/10 border-success/40 text-success"
+            )}>
+              <div className="flex items-center gap-2 text-xs uppercase tracking-wider font-semibold mb-1 justify-end">
+                {isIncrease ? <ArrowUp className="h-3.5 w-3.5" /> : <ArrowDown className="h-3.5 w-3.5" />}
+                {recommendation.action} RESERVES
+              </div>
+              <div className="text-2xl font-bold font-mono">
+                {formatDollars(Math.abs(recommendation.varianceDollars))}
+              </div>
+              <div className="text-xs mt-1 opacity-80">
+                Net Sales Impact: {recommendation.netSalesImpact > 0 ? "+" : ""}{formatDollars(recommendation.netSalesImpact)}
+              </div>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
+            {/* Estimate side */}
+            <div className="rounded-lg border border-border bg-card p-4">
+              <div className="flex items-center justify-between mb-3">
+                <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">Estimate (Forecast)</div>
+                <Badge variant="outline" className="text-[10px]">Original Plan</Badge>
+              </div>
+              <div className="space-y-3">
+                <div className="flex items-baseline justify-between">
+                  <span className="text-xs text-muted-foreground">{alert.reserveCategory.replace('_', ' ')} Reserve</span>
+                  <span className="font-mono font-semibold">{formatDollars(recommendation.forecastReserve)}</span>
+                </div>
+                <div className="flex items-baseline justify-between">
+                  <span className="text-xs text-muted-foreground">Reserve Rate</span>
+                  <span className="font-mono">{formatPercent(recommendation.forecastReserveRatePct)}</span>
+                </div>
+                <div className="border-t border-border pt-3 flex items-baseline justify-between">
+                  <span className="text-sm">Net Sales</span>
+                  <div className="text-right">
+                    <div className="font-mono font-bold text-lg">{formatDollars(recommendation.netSalesForecast)}</div>
+                    <div className="text-[11px] text-muted-foreground font-mono">{formatPercent(recommendation.netSalesForecastPct)} of gross</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Actual side */}
+            <div className={cn(
+              "rounded-lg border p-4",
+              isIncrease ? "border-destructive/40 bg-destructive/5" : "border-success/40 bg-success/5"
+            )}>
+              <div className="flex items-center justify-between mb-3">
+                <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">Actual (Booked)</div>
+                <Badge variant={recColor as any} className="text-[10px]">Period Close</Badge>
+              </div>
+              <div className="space-y-3">
+                <div className="flex items-baseline justify-between">
+                  <span className="text-xs text-muted-foreground">{alert.reserveCategory.replace('_', ' ')} Reserve</span>
+                  <span className="font-mono font-semibold">{formatDollars(recommendation.actualReserve)}</span>
+                </div>
+                <div className="flex items-baseline justify-between">
+                  <span className="text-xs text-muted-foreground">Reserve Rate</span>
+                  <span className="font-mono">{formatPercent(recommendation.actualReserveRatePct)}</span>
+                </div>
+                <div className="border-t border-border pt-3 flex items-baseline justify-between">
+                  <span className="text-sm">Net Sales</span>
+                  <div className="text-right">
+                    <div className="font-mono font-bold text-lg">{formatDollars(recommendation.netSalesActual)}</div>
+                    <div className="text-[11px] text-muted-foreground font-mono">{formatPercent(recommendation.netSalesActualPct)} of gross</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Top drivers */}
+          {recommendation.topDrivers.length > 0 && (
+            <div className="mt-4 pt-4 border-t border-border/50">
+              <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-2">What's driving the change</div>
+              <div className="flex flex-wrap gap-2">
+                {recommendation.topDrivers.map((d, i) => {
+                  const isUnfavorable = d.dollars > 0;
+                  return (
+                    <div
+                      key={i}
+                      className={cn(
+                        "flex items-center gap-2 px-3 py-1.5 rounded-md border text-sm",
+                        isUnfavorable
+                          ? "bg-destructive/10 border-destructive/30 text-destructive"
+                          : "bg-success/10 border-success/30 text-success"
+                      )}
+                    >
+                      {isUnfavorable ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />}
+                      <span className="font-medium">{d.label}</span>
+                      <span className="font-mono">{d.dollars > 0 ? "+" : ""}{formatDollars(d.dollars)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="mt-4 pt-4 border-t border-border/50 grid grid-cols-3 gap-4 text-sm">
+            <div>
+              <div className="text-xs text-muted-foreground">Gross Sales (Period)</div>
+              <div className="font-mono font-semibold">{formatDollars(recommendation.grossSales)}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Total Reserves (Estimate)</div>
+              <div className="font-mono font-semibold">{formatDollars(recommendation.totalReservesForecast)}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted-foreground">Total Reserves (Actual)</div>
+              <div className="font-mono font-semibold">{formatDollars(recommendation.totalReservesActual)}</div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2">
@@ -150,21 +294,21 @@ export default function VarianceDetail() {
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                   <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
                   <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(v) => `$${(v/1e6).toFixed(0)}M`} />
-                  <Tooltip 
+                  <Tooltip
                     cursor={{ fill: 'hsl(var(--muted)/0.5)' }}
                     contentStyle={{ backgroundColor: 'hsl(var(--popover))', borderColor: 'hsl(var(--border))', color: 'hsl(var(--popover-foreground))' }}
                     formatter={(value: number) => [formatDollars(value), 'Impact']}
                   />
                   <ReferenceLine y={0} stroke="hsl(var(--border))" />
-                  <Bar 
-                    dataKey="value" 
-                    fill="hsl(var(--primary))" 
+                  <Bar
+                    dataKey="value"
                     radius={[2, 2, 0, 0]}
                     shape={(props: any) => {
                       const { x, y, width, height, value } = props;
-                      // Positive variance = unfavorable = red. Negative = favorable = green
                       const fill = value > 0 ? "hsl(var(--destructive))" : "hsl(var(--success))";
-                      return <rect x={x} y={y} width={width} height={height} fill={fill} rx={2} />;
+                      const safeHeight = Math.abs(height);
+                      const safeY = height < 0 ? y + height : y;
+                      return <rect x={x} y={safeY} width={width} height={safeHeight} fill={fill} rx={2} />;
                     }}
                   />
                 </ComposedChart>
@@ -187,6 +331,7 @@ export default function VarianceDetail() {
           </CardContent>
         </Card>
 
+        {/* Co-Pilot Analysis: click-to-generate */}
         <Card className="flex flex-col border-primary/20 bg-primary/5">
           <CardHeader className="pb-3 border-b border-primary/10">
             <div className="flex items-center justify-between">
@@ -198,21 +343,47 @@ export default function VarianceDetail() {
                 AI Generated
               </Badge>
             </div>
+            <CardDescription>Plain-English narrative explaining the variance and recommendation</CardDescription>
           </CardHeader>
-          <CardContent className="pt-4 flex-1 overflow-auto prose prose-sm dark:prose-invert prose-p:leading-relaxed prose-p:text-muted-foreground">
+          <CardContent className="pt-4 flex-1 overflow-auto">
             {isLoadingNarrative ? (
               <div className="flex flex-col items-center justify-center h-48 space-y-4">
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
                 <p className="text-sm text-muted-foreground font-mono">Generating analysis...</p>
               </div>
             ) : narrativeData ? (
-              <div className="text-sm space-y-4">
-                {narrativeData.narrative.split('\n\n').map((para, i) => (
-                  <p key={i}>{para}</p>
-                ))}
+              <div className="space-y-4">
+                <div className="text-sm space-y-3 prose prose-sm dark:prose-invert prose-p:leading-relaxed prose-p:text-muted-foreground max-w-none">
+                  {narrativeData.narrative.split('\n\n').map((para, i) => (
+                    <p key={i}>{para}</p>
+                  ))}
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-xs"
+                  onClick={() => refetchNarrative()}
+                >
+                  <Sparkles className="h-3 w-3 mr-1.5" />
+                  Regenerate
+                </Button>
               </div>
             ) : (
-              <p className="text-muted-foreground italic">Analysis unavailable.</p>
+              <div className="flex flex-col items-center justify-center text-center py-8 space-y-4">
+                <div className="p-3 bg-primary/10 rounded-full">
+                  <Sparkles className="h-6 w-6 text-primary" />
+                </div>
+                <div className="space-y-1.5">
+                  <p className="text-sm font-medium">AI analysis on demand</p>
+                  <p className="text-xs text-muted-foreground max-w-xs">
+                    Generate a written narrative grounded in the numbers above. Uses Claude — runs only when you ask.
+                  </p>
+                </div>
+                <Button onClick={() => refetchNarrative()} size="sm">
+                  <Sparkles className="h-4 w-4 mr-2" />
+                  Generate Analysis
+                </Button>
+              </div>
             )}
           </CardContent>
         </Card>

@@ -670,6 +670,74 @@ components:
         - timingEffect
         - totalVariance
 
+    RecommendationDriver:
+      type: object
+      properties:
+        label:
+          type: string
+        dollars:
+          type: number
+      required:
+        - label
+        - dollars
+
+    Recommendation:
+      type: object
+      properties:
+        action:
+          type: string
+          description: "INCREASE or RELEASE"
+        varianceDollars:
+          type: number
+        netSalesImpact:
+          type: number
+          description: "Signed impact on net sales ( + favorable / - unfavorable )"
+        grossSales:
+          type: number
+        actualReserve:
+          type: number
+        forecastReserve:
+          type: number
+        actualReserveRatePct:
+          type: number
+        forecastReserveRatePct:
+          type: number
+        totalReservesActual:
+          type: number
+        totalReservesForecast:
+          type: number
+        netSalesActual:
+          type: number
+        netSalesForecast:
+          type: number
+        netSalesActualPct:
+          type: number
+        netSalesForecastPct:
+          type: number
+        topDrivers:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecommendationDriver"
+        rationale:
+          type: string
+      required:
+        - action
+        - varianceDollars
+        - netSalesImpact
+        - grossSales
+        - actualReserve
+        - forecastReserve
+        - actualReserveRatePct
+        - forecastReserveRatePct
+        - totalReservesActual
+        - totalReservesForecast
+        - netSalesActual
+        - netSalesForecast
+        - netSalesActualPct
+        - netSalesForecastPct
+        - topDrivers
+        - rationale
+
     AlertDetail:
       type: object
       properties:
@@ -685,11 +753,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ReserveData"
+        recommendation:
+          $ref: "#/components/schemas/Recommendation"
       required:
         - alert
         - decomposition
         - channelBreakdown
         - monthlyTrend
+        - recommendation
 
     UpdateAlertStatusBody:
       type: object

@@ -7,6 +7,7 @@
  */
 import type { Alert } from "./alert";
 import type { ChannelData } from "./channelData";
+import type { Recommendation } from "./recommendation";
 import type { ReserveData } from "./reserveData";
 import type { VarianceDecomposition } from "./varianceDecomposition";
 
@@ -15,4 +16,5 @@ export interface AlertDetail {
   decomposition: VarianceDecomposition;
   channelBreakdown: ChannelData[];
   monthlyTrend: ReserveData[];
+  recommendation: Recommendation;
 }

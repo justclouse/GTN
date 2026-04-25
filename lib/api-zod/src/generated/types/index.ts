@@ -22,6 +22,8 @@ export * from "./listMonthlyDataParams";
 export * from "./listReserveDataParams";
 export * from "./monthlyData";
 export * from "./product";
+export * from "./recommendation";
+export * from "./recommendationDriver";
 export * from "./reserveData";
 export * from "./scenarioCategoryImpact";
 export * from "./scenarioCommentaryInput";

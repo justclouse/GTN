@@ -1,25 +1,37 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useListAlerts } from "@workspace/api-client-react";
 import { formatDollars, formatPercent } from "@/lib/format";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, SlidersHorizontal } from "lucide-react";
-import { Link } from "wouter";
+import { Search, SlidersHorizontal, X } from "lucide-react";
+import { Link, useSearch, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 
 export default function Alerts() {
   const [severity, setSeverity] = useState<string>("all");
   const [status, setStatus] = useState<string>("all");
   const [search, setSearch] = useState<string>("");
+  const [, setLocation] = useLocation();
+  const searchString = useSearch();
+
+  const { productFilter, categoryFilter } = useMemo(() => {
+    const sp = new URLSearchParams(searchString);
+    return {
+      productFilter: sp.get("product") || "",
+      categoryFilter: sp.get("category") || "",
+    };
+  }, [searchString]);
 
   const { data: alerts, isLoading } = useListAlerts({
     severity: severity !== "all" ? severity : undefined,
     status: status !== "all" ? status : undefined,
   });
+
+  const clearDrillFilter = () => setLocation("/alerts");
 
   const getSeverityBadge = (sev: string) => {
     switch (sev.toLowerCase()) {
@@ -39,11 +51,16 @@ export default function Alerts() {
     }
   };
 
-  const filteredAlerts = alerts?.filter(a => 
-    a.productCode.toLowerCase().includes(search.toLowerCase()) ||
-    a.productName.toLowerCase().includes(search.toLowerCase()) ||
-    a.reserveCategory.toLowerCase().includes(search.toLowerCase().replace(' ', '_'))
-  );
+  const filteredAlerts = alerts?.filter(a => {
+    if (productFilter && a.productCode !== productFilter) return false;
+    if (categoryFilter && a.reserveCategory !== categoryFilter) return false;
+    if (!search) return true;
+    return (
+      a.productCode.toLowerCase().includes(search.toLowerCase()) ||
+      a.productName.toLowerCase().includes(search.toLowerCase()) ||
+      a.reserveCategory.toLowerCase().includes(search.toLowerCase().replace(' ', '_'))
+    );
+  });
 
   return (
     <div className="space-y-6">
@@ -51,6 +68,20 @@ export default function Alerts() {
         <div>
           <h2 className="text-2xl font-bold tracking-tight">Alerts Feed</h2>
           <p className="text-sm text-muted-foreground">Monitor and resolve material GTN variances</p>
+          {(productFilter || categoryFilter) && (
+            <div className="mt-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-primary/10 border border-primary/30 text-primary text-xs font-medium">
+              <span>Filtered to</span>
+              {productFilter && <Badge variant="outline" className="bg-card border-primary/40 text-primary">{productFilter}</Badge>}
+              {categoryFilter && <Badge variant="outline" className="bg-card border-primary/40 text-primary">{categoryFilter.replace('_', ' ')}</Badge>}
+              <button
+                onClick={clearDrillFilter}
+                className="ml-1 p-0.5 rounded hover:bg-primary/20"
+                title="Clear filter"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <div className="relative w-64">

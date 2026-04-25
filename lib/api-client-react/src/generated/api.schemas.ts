@@ -130,11 +130,38 @@ export interface VarianceDecomposition {
   totalVariance: number;
 }
 
+export interface RecommendationDriver {
+  label: string;
+  dollars: number;
+}
+
+export interface Recommendation {
+  /** INCREASE or RELEASE */
+  action: string;
+  varianceDollars: number;
+  /** Signed impact on net sales ( + favorable / - unfavorable ) */
+  netSalesImpact: number;
+  grossSales: number;
+  actualReserve: number;
+  forecastReserve: number;
+  actualReserveRatePct: number;
+  forecastReserveRatePct: number;
+  totalReservesActual: number;
+  totalReservesForecast: number;
+  netSalesActual: number;
+  netSalesForecast: number;
+  netSalesActualPct: number;
+  netSalesForecastPct: number;
+  topDrivers: RecommendationDriver[];
+  rationale: string;
+}
+
 export interface AlertDetail {
   alert: Alert;
   decomposition: VarianceDecomposition;
   channelBreakdown: ChannelData[];
   monthlyTrend: ReserveData[];
+  recommendation: Recommendation;
 }
 
 export interface UpdateAlertStatusBody {

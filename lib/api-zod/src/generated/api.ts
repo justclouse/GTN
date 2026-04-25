@@ -276,6 +276,31 @@ export const GetAlertResponse = zod.object({
       variancePct: zod.number(),
     }),
   ),
+  recommendation: zod.object({
+    action: zod.string().describe("INCREASE or RELEASE"),
+    varianceDollars: zod.number(),
+    netSalesImpact: zod
+      .number()
+      .describe("Signed impact on net sales ( + favorable \/ - unfavorable )"),
+    grossSales: zod.number(),
+    actualReserve: zod.number(),
+    forecastReserve: zod.number(),
+    actualReserveRatePct: zod.number(),
+    forecastReserveRatePct: zod.number(),
+    totalReservesActual: zod.number(),
+    totalReservesForecast: zod.number(),
+    netSalesActual: zod.number(),
+    netSalesForecast: zod.number(),
+    netSalesActualPct: zod.number(),
+    netSalesForecastPct: zod.number(),
+    topDrivers: zod.array(
+      zod.object({
+        label: zod.string(),
+        dollars: zod.number(),
+      }),
+    ),
+    rationale: zod.string(),
+  }),
 });
 
 /**

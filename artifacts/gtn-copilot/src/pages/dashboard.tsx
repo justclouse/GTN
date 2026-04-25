@@ -174,7 +174,10 @@ export default function Dashboard() {
           <Card>
             <CardHeader>
               <CardTitle>Variance Heatmap</CardTitle>
-              <CardDescription>Product × Reserve Category Variance to Forecast</CardDescription>
+              <CardDescription>
+                Product × Reserve Category variance to forecast.{" "}
+                <span className="text-primary font-medium">Click any cell to view its alerts.</span>
+              </CardDescription>
             </CardHeader>
             <CardContent>
               <div className="overflow-x-auto">
@@ -194,16 +197,23 @@ export default function Dashboard() {
                         {categories.map(c => {
                           const cell = heatmap.find(h => h.productCode === p && h.reserveCategory === c);
                           if (!cell) return <td key={c} className="px-4 py-3 text-muted-foreground">-</td>;
-                          
+
+                          const href = `/alerts?product=${encodeURIComponent(p)}&category=${encodeURIComponent(c)}`;
                           return (
                             <td key={c} className="px-2 py-2">
-                              <div className={cn(
-                                "px-2 py-1.5 rounded text-center border font-mono text-xs flex flex-col gap-0.5",
-                                getHeatmapColor(cell.variancePct)
-                              )}>
-                                <span>{formatDollars(cell.varianceDollars)}</span>
-                                <span className="opacity-70">{formatPercent(cell.variancePct)}</span>
-                              </div>
+                              <Link href={href}>
+                                <div
+                                  title={`View ${p} ${c.replace('_', ' ')} alerts`}
+                                  className={cn(
+                                    "px-2 py-1.5 rounded text-center border font-mono text-xs flex flex-col gap-0.5 cursor-pointer transition-all",
+                                    "hover:scale-[1.04] hover:shadow-md hover:ring-2 hover:ring-primary/40",
+                                    getHeatmapColor(cell.variancePct)
+                                  )}
+                                >
+                                  <span>{formatDollars(cell.varianceDollars)}</span>
+                                  <span className="opacity-70">{formatPercent(cell.variancePct)}</span>
+                                </div>
+                              </Link>
                             </td>
                           );
                         })}
