@@ -1,0 +1,350 @@
+# GTN Reserves AI Co-Pilot — Demo Requirements
+
+A working prototype of an AI-augmented Gross-to-Net (GTN) reserves monitoring tool for a pharmaceutical company. Built for demo purposes using fully synthetic data. The goal is to show how AI can help a finance team detect material shifts in sales reserves, decompose the drivers, and explain them in plain language — replacing today’s manual, spreadsheet-heavy process.
+
+-----
+
+## 1. Background Primer (for context)
+
+Pharma companies report **net sales**, not gross. The gap between gross and net is “Gross-to-Net” (GTN) and is made up of reserves the company books against expected deductions. Major reserve categories:
+
+|Category                         |What it is                                                                                                                                  |Driver examples                                                                                 |
+|---------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
+|**Medicaid rebates**             |Statutory rebates owed to states (MDRP). Base rebate ~23.1% of AMP for branded drugs, plus inflation penalty and supplemental state rebates.|Utilization in Medicaid FFS/MCO, AMP changes, CPI-U inflation, URA recalculations               |
+|**340B chargebacks**             |Discounts to safety-net hospitals and clinics. Statutory minimum ~23.1% off; can hit penny pricing if inflation penalty exceeds AMP.        |Covered entity (CE) growth, contract pharmacy expansion, mix shift toward 340B-eligible accounts|
+|**Medicare Part D**              |Coverage gap discount (currently 10% post-IRA) and manufacturer share in catastrophic phase.                                                |Beneficiary mix, plan formulary placement, IRA negotiation impacts                              |
+|**Commercial rebates**           |Negotiated rebates with PBMs and health plans for formulary access.                                                                         |Contract terms, formulary tier, market share, utilization                                       |
+|**Copay cards**                  |Manufacturer-funded copay assistance for commercial patients.                                                                               |Redemption rates, program design, commercial mix                                                |
+|**Returns reserve**              |Estimated product returns from wholesalers/pharmacies.                                                                                      |Expiry dating, channel inventory, recalls                                                       |
+|**Wholesaler fees / chargebacks**|Distribution fees and chargebacks for class-of-trade pricing.                                                                               |Wholesale agreements, contract pricing                                                          |
+|**Prompt pay discounts**         |Discounts for early payment by wholesalers (typically ~2%).                                                                                 |Payment terms, wholesaler behavior                                                              |
+
+**Net Sales = Gross Sales − Sum(Reserves).** Each product has a different mix of these reserves depending on its sales channels. A specialty oncology drug may be 60%+ 340B; a primary care drug may be 40%+ commercial rebates.
+
+**Why reserves are hard:** Many are accrued months before actual cash payment (Medicaid claims lag 6–9 months). True-ups happen when actuals come in. A small change in assumptions on a $10B+ portfolio is materially impactful to net sales reporting.
+
+-----
+
+## 2. Tech Stack
+
+- **Frontend:** React (with Vite), Tailwind CSS, Recharts for visualizations
+- **Backend:** Node.js + Express (or Python/Flask — pick whichever Replit handles better)
+- **Database:** SQLite (file-based, simple for demo) seeded from synthetic data generator
+- **AI:** Anthropic Claude API
+  - Model: `claude-sonnet-4-5` (or latest available)
+  - Used for: narrative generation, chat assistant, alert summarization
+  - API key stored in Replit Secrets as `ANTHROPIC_API_KEY`
+- **Auth:** None — single-user demo
+
+-----
+
+## 3. Synthetic Data Specification
+
+A data generator script must run on first startup to populate the database with 24 months of realistic-looking GTN data.
+
+### 3.1 Products (4 fake drugs)
+
+|Code|Name       |Therapeutic Area|Annual Cost/Patient|Primary Channels                                |
+|----|-----------|----------------|-------------------|------------------------------------------------|
+|ONCS|Oncosure   |Oncology        |$150,000           |340B-heavy (~45%), Medicare, Commercial         |
+|CARD|Cardiolex  |Cardiology      |$5,000             |Commercial-heavy, Medicare Part D, some Medicaid|
+|NEUR|Neurovance |Neurology       |$80,000            |Mixed: Medicaid, Commercial, 340B               |
+|IMMU|Immunoboost|Immunology      |$60,000            |Commercial-heavy, copay-card-heavy              |
+
+### 3.2 Channels
+
+`Commercial`, `Medicaid_FFS`, `Medicaid_MCO`, `340B`, `Medicare_Part_D`, `VA_DoD`, `Cash`
+
+### 3.3 Reserve Categories
+
+`Medicaid_Rebates`, `340B_Chargebacks`, `Commercial_Rebates`, `Medicare_Part_D`, `Copay_Cards`, `Returns`, `Wholesaler_Fees`, `Prompt_Pay`
+
+### 3.4 Monthly Data Schema
+
+For each (product × channel × month) over 24 months, generate:
+
+- `gross_sales_units`
+- `gross_sales_dollars` (units × WAC, with WAC inflating ~3% annually)
+- `channel_mix_pct` (sums to 100% across channels per product per month)
+
+For each (product × reserve_category × month):
+
+- `accrued_reserve_dollars` (the forecasted/booked reserve)
+- `actual_paid_dollars` (lags accrual by 0–9 months depending on category)
+- `reserve_rate_pct` (reserve as % of gross sales, the headline metric)
+- `forecast_reserve_dollars` (what was forecasted last cycle)
+- `variance_dollars` (actual/accrued vs forecast)
+
+### 3.5 Realistic Reserve Rate Ranges (as % of gross)
+
+|Category          |Typical Range                                              |Notes                                |
+|------------------|-----------------------------------------------------------|-------------------------------------|
+|Medicaid_Rebates  |8%–15% of total gross (much higher within Medicaid channel)|Higher for branded; URA mechanics    |
+|340B_Chargebacks  |5%–25% of total gross                                      |Heavy for hospital-administered drugs|
+|Commercial_Rebates|15%–40% of commercial channel                              |Varies by PBM contract               |
+|Medicare_Part_D   |3%–8% of total gross                                       |IRA-driven changes                   |
+|Copay_Cards       |2%–10% of commercial channel                               |Higher for self-administered         |
+|Returns           |0.5%–2% of total gross                                     |                                     |
+|Wholesaler_Fees   |3%–6% of total gross                                       |                                     |
+|Prompt_Pay        |~2% of total gross                                         |Stable                               |
+
+### 3.6 Pre-Baked Variance Events (for demo storytelling)
+
+Inject these specific anomalies so the demo has interesting things to detect:
+
+1. **Month 18 — Oncosure 340B Surge:** 340B units jump 18% (covered entity expansion). Reserve $ up ~$12M vs forecast. Channel mix shifts.
+1. **Month 20 — Neurovance Label Expansion:** Medicaid utilization up 25% post-FDA approval for new indication. Medicaid reserve up ~$8M.
+1. **Month 22 — Cardiolex PBM Contract Renewal:** Commercial rebate rate steps up from 28% → 34% (renegotiated contract). ~$15M impact.
+1. **Month 23 — Immunoboost Copay Redesign:** Copay program raised cap, redemption rate up 30%. ~$4M impact.
+1. **Month 24 — Oncosure Medicaid True-Up:** Late-arriving claims from months 18–22 cause $6M positive true-up (favorable variance).
+
+Each event must be tagged in the database with metadata explaining the root cause, so the AI can ground its narratives in real drivers when queried.
+
+-----
+
+## 4. Feature Requirements
+
+### 4.1 Dashboard (Home)
+
+**Purpose:** At-a-glance view of reserves health across the portfolio.
+
+**Components:**
+
+- Top-line KPIs: Total Gross Sales (TTM), Total Reserves (TTM), GTN %, Net Sales (TTM), with MoM and YoY deltas
+- Heatmap: Products (rows) × Reserve Categories (columns), colored by variance vs forecast (green favorable, red unfavorable, intensity by magnitude)
+- Trend chart: 24-month reserve rate % by category, stacked area
+- Active alerts panel (top 5 by severity, link to detail)
+
+### 4.2 Alerts Feed
+
+**Purpose:** Show all material variances flagged by the rules engine, prioritized.
+
+**Alert generation logic:**
+
+- Variance vs forecast > $1M AND > 5% of forecasted reserve → triggers alert
+- Severity tiers: Critical ($10M+), High ($5–10M), Medium ($1–5M)
+- Each alert: product, reserve category, $ variance, % variance, age (days since detected), severity, status (new / reviewed / resolved)
+
+**UI:** Sortable, filterable table. Click row → variance detail page.
+
+### 4.3 Variance Detail Page
+
+**Purpose:** Decompose a specific variance and explain it.
+
+**Components:**
+
+- Header: Product, reserve category, period, $ variance, severity
+- **Waterfall chart:** Decomposes total variance into drivers:
+  - Volume effect (Δ units × prior rate)
+  - Price effect (Δ WAC)
+  - Channel mix effect (shift in channel weights)
+  - Rate effect (Δ in reserve rate within channel)
+  - Timing/true-up effect (prior period adjustments)
+- **AI-Generated Narrative section** (calls Claude API):
+  - Input: variance data + decomposition output + event metadata
+  - Output: 2–3 paragraph plain-language explanation of what happened, what drove it, and what it means for net sales
+  - Prompt template included below in §5
+- **Supporting data tables:** Channel-level breakdown, monthly trend
+- **Action buttons:** Mark Reviewed, Export Memo (generates a PDF / DOCX of the narrative for audit file)
+
+### 4.4 Scenario Planner
+
+**Purpose:** What-if modeling on key reserve drivers.
+
+**Levers (sliders):**
+
+- 340B covered entity growth (% YoY)
+- Medicaid utilization shift (% change)
+- Gross price change (% change in WAC)
+- Commercial rebate rate (% point change)
+- Copay redemption rate (% change)
+- Channel mix shift (slider for Commercial → Medicaid)
+
+**Output:**
+
+- Side-by-side comparison: Base Case vs Scenario
+- Reserve $ impact by category
+- Net Sales impact (top-line)
+- AI-generated commentary on the scenario (Claude API)
+
+### 4.5 Reserves Chat Assistant
+
+**Purpose:** Natural language Q&A over the reserves data.
+
+**Behavior:**
+
+- Persistent chat UI on right side of app (collapsible drawer)
+- User asks questions like:
+  - “Why did Medicaid spike on Neurovance last quarter?”
+  - “What’s our 340B exposure on Oncosure?”
+  - “Show me products where copay redemption is rising”
+- Backend constructs a prompt with relevant data context (top 50 most relevant rows, recent alerts, decomposition results) and sends to Claude API
+- Claude responds with grounded answers; cites which products/periods/categories it referenced
+- **Critical:** Assistant must NEVER fabricate numbers. Prompt must instruct Claude to only cite figures present in the provided context, and to say “I don’t have that data” otherwise.
+
+-----
+
+## 5. Claude API Integration Details
+
+### 5.1 General Configuration
+
+```
+Endpoint: https://api.anthropic.com/v1/messages
+Model: claude-sonnet-4-5
+Max tokens: 1024 (narratives), 2048 (chat)
+Temperature: 0.3 (low — we want grounded, consistent outputs)
+```
+
+### 5.2 Variance Narrative Prompt Template
+
+```
+System: You are a senior pharmaceutical finance analyst writing a variance 
+explanation for a Gross-to-Net reserves review meeting. Your audience is 
+the Finance Leadership Team and external auditors. Be precise, factual, 
+and concise. NEVER invent numbers — only use figures provided in the 
+context. If you don't know something, say so.
+
+User: 
+Variance summary:
+- Product: {product_name}
+- Reserve category: {category}
+- Period: {period}
+- Variance vs forecast: ${variance_dollars}M ({variance_pct}%)
+
+Decomposition:
+- Volume effect: ${volume_effect}M
+- Price effect: ${price_effect}M
+- Channel mix effect: ${mix_effect}M
+- Rate effect: ${rate_effect}M
+- Timing/true-up: ${timing_effect}M
+
+Known events in this period:
+{event_metadata_json}
+
+Channel-level detail:
+{channel_breakdown_json}
+
+Write a 2-3 paragraph narrative explaining (1) what happened, (2) what 
+drove it, with materiality, and (3) the implication for net sales. Use 
+specific dollar amounts from the data above.
+```
+
+### 5.3 Chat Assistant Prompt Template
+
+```
+System: You are a GTN Reserves analyst assistant. Answer questions about 
+the company's pharmaceutical reserves data. Only use facts from the 
+context provided below. If the answer isn't in the context, say "I don't 
+have that data available." Cite specific products, periods, and categories 
+in your answers. Never speculate or invent figures.
+
+Context:
+{relevant_data_rows}
+
+Recent alerts:
+{recent_alerts}
+
+Recent decomposition results:
+{recent_decompositions}
+
+User question: {user_message}
+```
+
+### 5.4 Scenario Commentary Prompt Template
+
+```
+System: You are a pharmaceutical finance analyst commenting on a what-if 
+scenario for GTN reserves. Be concise and focused on materiality.
+
+User:
+Base case reserves total: ${base_total}M
+Scenario reserves total: ${scenario_total}M
+Scenario delta: ${delta}M
+
+Scenario assumptions:
+{lever_changes_json}
+
+Top 3 reserve categories driving the change:
+{top_drivers_json}
+
+In 1-2 paragraphs, explain the scenario impact on net sales and which 
+drivers matter most. Flag any assumptions that seem aggressive.
+```
+
+-----
+
+## 6. Data Flow Architecture
+
+```
+[Synthetic Data Generator] 
+        ↓ (on startup, seeds DB)
+[SQLite DB] ←→ [Express/Flask Backend]
+                        ↓
+                [Variance Engine] (rules-based, deterministic)
+                        ↓
+                [Decomposition Engine] (math-based, deterministic)
+                        ↓
+                [Anthropic Claude API] (narrative + chat layer)
+                        ↓
+                [React Frontend]
+```
+
+**Important:** All numbers come from the deterministic engine. Claude only writes prose around those numbers — it never computes them.
+
+-----
+
+## 7. UI/UX Notes
+
+- Clean, finance-professional aesthetic (think Bloomberg / Workday, not consumer app)
+- Dark mode optional; light mode primary
+- Color coding: Green = favorable variance, Red = unfavorable, Amber = watchlist
+- Every dollar figure displayed with consistent formatting ($X.XM or $X.XB)
+- Every AI-generated section clearly labeled with an “AI-generated” badge for auditor clarity
+- Loading states for all Claude API calls (they take 2–5 seconds)
+
+-----
+
+## 8. Out of Scope (for this demo)
+
+- Real authentication / user management
+- Real SAP/TM1 integration
+- Multi-tenant / role-based access
+- Approval workflows
+- AI-recommended reserve rates (too high-stakes for demo)
+- PDF/DOCX export (stub the button)
+
+-----
+
+## 9. Acceptance Criteria
+
+The demo is considered complete when:
+
+1. App boots with seeded synthetic data showing 24 months across 4 products
+1. Dashboard renders with KPIs, heatmap, and trend chart
+1. At least 5 alerts are visible from the pre-baked variance events
+1. Clicking an alert opens a variance detail page with a real waterfall chart and a Claude-generated narrative that references the correct numbers
+1. Scenario planner sliders adjust outputs in real time and produce a Claude-generated commentary
+1. Chat assistant correctly answers at least 3 reference questions:
+- “What drove the Oncosure 340B variance in [month 18 period]?”
+- “Which product has the highest copay reserve as % of commercial sales?”
+- “What’s the total Medicaid reserve for the trailing 12 months?”
+1. No fabricated numbers in any AI output (all figures traceable to DB)
+
+-----
+
+## 10. Setup Instructions for Replit
+
+1. Create a new Replit project (Node.js or Python template)
+1. Add `ANTHROPIC_API_KEY` to Replit Secrets
+1. Run the synthetic data generator on first launch (`npm run seed` or equivalent)
+1. Start frontend and backend (`npm run dev`)
+1. Open the webview to interact with the demo
+
+-----
+
+## 11. Stretch Goals (if time permits)
+
+- Email-style daily digest summarizing top variances (Claude-generated)
+- Audit trail log: every Claude API call logged with input/output for explainability
+- “Explain like I’m new” toggle on narratives — switches Claude’s output between auditor-grade and business-friendly tones
+- Comparison mode: pull two periods side by side with AI commentary on what changed

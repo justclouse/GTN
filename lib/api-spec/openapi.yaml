@@ -3,13 +3,21 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: GTN Reserves AI Co-Pilot API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: gtn
+    description: GTN Reserves data operations
+  - name: alerts
+    description: Alert management
+  - name: scenarios
+    description: Scenario planning
+  - name: ai
+    description: AI narrative generation
 paths:
   /healthz:
     get:
@@ -24,6 +32,314 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /gtn/dashboard:
+    get:
+      operationId: getDashboard
+      tags: [gtn]
+      summary: Get dashboard KPIs and summary data
+      responses:
+        "200":
+          description: Dashboard data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardData"
+
+  /gtn/products:
+    get:
+      operationId: listProducts
+      tags: [gtn]
+      summary: List all products
+      responses:
+        "200":
+          description: List of products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+
+  /gtn/monthly-data:
+    get:
+      operationId: listMonthlyData
+      tags: [gtn]
+      summary: Get monthly GTN data with optional filters
+      parameters:
+        - name: productCode
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: startMonth
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: endMonth
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Monthly GTN data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MonthlyData"
+
+  /gtn/reserve-data:
+    get:
+      operationId: listReserveData
+      tags: [gtn]
+      summary: Get reserve category data with optional filters
+      parameters:
+        - name: productCode
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: reserveCategory
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: startMonth
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: endMonth
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Reserve data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReserveData"
+
+  /gtn/heatmap:
+    get:
+      operationId: getHeatmap
+      tags: [gtn]
+      summary: Get heatmap data (products x reserve categories)
+      responses:
+        "200":
+          description: Heatmap data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HeatmapCell"
+
+  /gtn/trend-data:
+    get:
+      operationId: getTrendData
+      tags: [gtn]
+      summary: Get 24-month trend data for stacked area chart
+      parameters:
+        - name: productCode
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Trend data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TrendDataPoint"
+
+  /gtn/channel-data:
+    get:
+      operationId: listChannelData
+      tags: [gtn]
+      summary: Get channel mix data
+      parameters:
+        - name: productCode
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: month
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Channel data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChannelData"
+
+  /alerts:
+    get:
+      operationId: listAlerts
+      tags: [alerts]
+      summary: List all alerts
+      parameters:
+        - name: severity
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: productCode
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of alerts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Alert"
+
+  /alerts/{id}:
+    get:
+      operationId: getAlert
+      tags: [alerts]
+      summary: Get alert by ID with decomposition
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Alert detail with variance decomposition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /alerts/{id}/status:
+    patch:
+      operationId: updateAlertStatus
+      tags: [alerts]
+      summary: Update alert status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAlertStatusBody"
+      responses:
+        "200":
+          description: Updated alert
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alert"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /scenarios/calculate:
+    post:
+      operationId: calculateScenario
+      tags: [scenarios]
+      summary: Calculate scenario impact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScenarioInput"
+      responses:
+        "200":
+          description: Scenario results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScenarioResult"
+
+  /ai/narrative/{alertId}:
+    get:
+      operationId: getVarianceNarrative
+      tags: [ai]
+      summary: Get AI-generated narrative for a variance alert
+      parameters:
+        - name: alertId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: AI narrative
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AINarrative"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /ai/scenario-commentary:
+    post:
+      operationId: getScenarioCommentary
+      tags: [ai]
+      summary: Get AI commentary on a scenario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScenarioCommentaryInput"
+      responses:
+        "200":
+          description: AI scenario commentary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AINarrative"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +350,469 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    Product:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        therapeuticArea:
+          type: string
+        annualCostPerPatient:
+          type: number
+        primaryChannels:
+          type: string
+      required:
+        - code
+        - name
+        - therapeuticArea
+        - annualCostPerPatient
+        - primaryChannels
+
+    MonthlyData:
+      type: object
+      properties:
+        id:
+          type: integer
+        productCode:
+          type: string
+        month:
+          type: integer
+        grossSalesUnits:
+          type: number
+        grossSalesDollars:
+          type: number
+        wac:
+          type: number
+        totalReserveDollars:
+          type: number
+        netSalesDollars:
+          type: number
+        gtnPct:
+          type: number
+      required:
+        - id
+        - productCode
+        - month
+        - grossSalesUnits
+        - grossSalesDollars
+        - wac
+        - totalReserveDollars
+        - netSalesDollars
+        - gtnPct
+
+    ReserveData:
+      type: object
+      properties:
+        id:
+          type: integer
+        productCode:
+          type: string
+        reserveCategory:
+          type: string
+        month:
+          type: integer
+        accruedReserveDollars:
+          type: number
+        actualPaidDollars:
+          type: number
+        reserveRatePct:
+          type: number
+        forecastReserveDollars:
+          type: number
+        varianceDollars:
+          type: number
+        variancePct:
+          type: number
+      required:
+        - id
+        - productCode
+        - reserveCategory
+        - month
+        - accruedReserveDollars
+        - actualPaidDollars
+        - reserveRatePct
+        - forecastReserveDollars
+        - varianceDollars
+        - variancePct
+
+    ChannelData:
+      type: object
+      properties:
+        id:
+          type: integer
+        productCode:
+          type: string
+        channel:
+          type: string
+        month:
+          type: integer
+        units:
+          type: number
+        dollars:
+          type: number
+        channelMixPct:
+          type: number
+      required:
+        - id
+        - productCode
+        - channel
+        - month
+        - units
+        - dollars
+        - channelMixPct
+
+    HeatmapCell:
+      type: object
+      properties:
+        productCode:
+          type: string
+        productName:
+          type: string
+        reserveCategory:
+          type: string
+        varianceDollars:
+          type: number
+        variancePct:
+          type: number
+        severity:
+          type: string
+      required:
+        - productCode
+        - productName
+        - reserveCategory
+        - varianceDollars
+        - variancePct
+        - severity
+
+    TrendDataPoint:
+      type: object
+      properties:
+        month:
+          type: integer
+        monthLabel:
+          type: string
+        productCode:
+          type: string
+        medicaidRebatesPct:
+          type: number
+        chargebacks340bPct:
+          type: number
+        commercialRebatesPct:
+          type: number
+        medicarePartDPct:
+          type: number
+        copayCardsPct:
+          type: number
+        returnsPct:
+          type: number
+        wholesalerFeesPct:
+          type: number
+        promptPayPct:
+          type: number
+        totalGtnPct:
+          type: number
+      required:
+        - month
+        - monthLabel
+        - productCode
+        - medicaidRebatesPct
+        - chargebacks340bPct
+        - commercialRebatesPct
+        - medicarePartDPct
+        - copayCardsPct
+        - returnsPct
+        - wholesalerFeesPct
+        - promptPayPct
+        - totalGtnPct
+
+    DashboardKPI:
+      type: object
+      properties:
+        totalGrossSalesTTM:
+          type: number
+        totalReservesTTM:
+          type: number
+        gtnPctTTM:
+          type: number
+        netSalesTTM:
+          type: number
+        grossSalesMoMDelta:
+          type: number
+        reservesMoMDelta:
+          type: number
+        gtnPctMoMDelta:
+          type: number
+        netSalesMoMDelta:
+          type: number
+        grossSalesYoYDelta:
+          type: number
+        reservesYoYDelta:
+          type: number
+        gtnPctYoYDelta:
+          type: number
+        netSalesYoYDelta:
+          type: number
+      required:
+        - totalGrossSalesTTM
+        - totalReservesTTM
+        - gtnPctTTM
+        - netSalesTTM
+        - grossSalesMoMDelta
+        - reservesMoMDelta
+        - gtnPctMoMDelta
+        - netSalesMoMDelta
+        - grossSalesYoYDelta
+        - reservesYoYDelta
+        - gtnPctYoYDelta
+        - netSalesYoYDelta
+
+    DashboardData:
+      type: object
+      properties:
+        kpis:
+          $ref: "#/components/schemas/DashboardKPI"
+        topAlerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Alert"
+        heatmap:
+          type: array
+          items:
+            $ref: "#/components/schemas/HeatmapCell"
+        trendData:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrendDataPoint"
+      required:
+        - kpis
+        - topAlerts
+        - heatmap
+        - trendData
+
+    Alert:
+      type: object
+      properties:
+        id:
+          type: integer
+        productCode:
+          type: string
+        productName:
+          type: string
+        reserveCategory:
+          type: string
+        month:
+          type: integer
+        monthLabel:
+          type: string
+        varianceDollars:
+          type: number
+        variancePct:
+          type: number
+        severity:
+          type: string
+        status:
+          type: string
+        detectedAt:
+          type: string
+          format: date-time
+        ageDays:
+          type: integer
+        eventType:
+          type: ["string", "null"]
+        eventDescription:
+          type: ["string", "null"]
+      required:
+        - id
+        - productCode
+        - productName
+        - reserveCategory
+        - month
+        - monthLabel
+        - varianceDollars
+        - variancePct
+        - severity
+        - status
+        - detectedAt
+        - ageDays
+        - eventType
+        - eventDescription
+
+    VarianceDecomposition:
+      type: object
+      properties:
+        volumeEffect:
+          type: number
+        priceEffect:
+          type: number
+        channelMixEffect:
+          type: number
+        rateEffect:
+          type: number
+        timingEffect:
+          type: number
+        totalVariance:
+          type: number
+      required:
+        - volumeEffect
+        - priceEffect
+        - channelMixEffect
+        - rateEffect
+        - timingEffect
+        - totalVariance
+
+    AlertDetail:
+      type: object
+      properties:
+        alert:
+          $ref: "#/components/schemas/Alert"
+        decomposition:
+          $ref: "#/components/schemas/VarianceDecomposition"
+        channelBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChannelData"
+        monthlyTrend:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReserveData"
+      required:
+        - alert
+        - decomposition
+        - channelBreakdown
+        - monthlyTrend
+
+    UpdateAlertStatusBody:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    ScenarioInput:
+      type: object
+      properties:
+        productCode:
+          type: string
+        covered340bGrowthPct:
+          type: number
+        medicaidUtilizationShiftPct:
+          type: number
+        grossPriceChangePct:
+          type: number
+        commercialRebateRateChange:
+          type: number
+        copayRedemptionChangePct:
+          type: number
+        channelMixShift:
+          type: number
+      required:
+        - productCode
+        - covered340bGrowthPct
+        - medicaidUtilizationShiftPct
+        - grossPriceChangePct
+        - commercialRebateRateChange
+        - copayRedemptionChangePct
+        - channelMixShift
+
+    ScenarioCategoryImpact:
+      type: object
+      properties:
+        reserveCategory:
+          type: string
+        baseCaseDollars:
+          type: number
+        scenarioDollars:
+          type: number
+        impactDollars:
+          type: number
+        impactPct:
+          type: number
+      required:
+        - reserveCategory
+        - baseCaseDollars
+        - scenarioDollars
+        - impactDollars
+        - impactPct
+
+    ScenarioResult:
+      type: object
+      properties:
+        productCode:
+          type: string
+        productName:
+          type: string
+        baseCaseGrossSales:
+          type: number
+        baseCaseTotalReserves:
+          type: number
+        baseCaseNetSales:
+          type: number
+        baseCaseGtnPct:
+          type: number
+        scenarioGrossSales:
+          type: number
+        scenarioTotalReserves:
+          type: number
+        scenarioNetSales:
+          type: number
+        scenarioGtnPct:
+          type: number
+        netSalesImpact:
+          type: number
+        reservesImpact:
+          type: number
+        categoryBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScenarioCategoryImpact"
+        leverChanges:
+          $ref: "#/components/schemas/ScenarioInput"
+      required:
+        - productCode
+        - productName
+        - baseCaseGrossSales
+        - baseCaseTotalReserves
+        - baseCaseNetSales
+        - baseCaseGtnPct
+        - scenarioGrossSales
+        - scenarioTotalReserves
+        - scenarioNetSales
+        - scenarioGtnPct
+        - netSalesImpact
+        - reservesImpact
+        - categoryBreakdown
+        - leverChanges
+
+    AINarrative:
+      type: object
+      properties:
+        narrative:
+          type: string
+        generatedAt:
+          type: string
+          format: date-time
+        model:
+          type: string
+      required:
+        - narrative
+        - generatedAt
+        - model
+
+    ScenarioCommentaryInput:
+      type: object
+      properties:
+        scenarioResult:
+          $ref: "#/components/schemas/ScenarioResult"
+      required:
+        - scenarioResult
