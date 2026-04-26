@@ -24,14 +24,21 @@ import {
 } from "recharts";
 import { cn } from "@/lib/utils";
 
-// Period selector — drives ONLY the top KPI strip; the heatmap, trend chart,
-// and decisions timeline below remain on their fixed (longer) windows.
+// KPI strip period selector (top strip only)
 const PERIOD_OPTIONS = [
   { value: "1", label: "1M", title: "1 Month" },
   { value: "3", label: "1Q", title: "1 Quarter" },
   { value: "6", label: "2Q", title: "2 Quarters" },
   { value: "9", label: "3Q", title: "3 Quarters" },
   { value: "12", label: "1Y", title: "1 Year" },
+] as const;
+
+// Trend chart period selector — filters the 24-month trend data client-side
+const TREND_PERIOD_OPTIONS = [
+  { value: "3",  label: "3M", title: "3 Months" },
+  { value: "6",  label: "6M", title: "6 Months" },
+  { value: "12", label: "1Y", title: "1 Year" },
+  { value: "24", label: "2Y", title: "2 Years" },
 ] as const;
 
 type Tone = "good" | "bad" | "neutral";
@@ -123,6 +130,7 @@ function quarterToBounds(quarter: string): { after: string; before: string } | n
 
 export default function Dashboard() {
   const [periodMonths, setPeriodMonths] = useState<string>("12");
+  const [trendPeriod, setTrendPeriod] = useState<string>("24");
   const { data: dashboard, isLoading } = useGetDashboard();
   const { data: periodKpis, isLoading: periodLoading } = useGetPeriodKpis(
     { months: parseInt(periodMonths, 10) as 1 | 3 | 6 | 9 | 12 },
@@ -147,6 +155,11 @@ export default function Dashboard() {
   }
 
   const { trendData } = dashboard;
+
+  // Slice trendData to the last N months based on selected trend period
+  const trendMonths = parseInt(trendPeriod, 10);
+  const visibleTrendData = trendData.slice(-trendMonths);
+  const trendPeriodLabel = TREND_PERIOD_OPTIONS.find(o => o.value === trendPeriod)?.title ?? "2 Years";
 
   // Build product × quarter matrix from the quarterly heatmap data
   const cells = quarterlyHeatmap ?? [];
@@ -346,13 +359,26 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>GTN Reserve Trend (24 Months)</CardTitle>
-            <CardDescription>Stacked percentage of gross sales by reserve category</CardDescription>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <CardTitle>GTN Reserve Trend ({trendPeriodLabel})</CardTitle>
+                <CardDescription>Stacked percentage of gross sales by reserve category</CardDescription>
+              </div>
+              <Tabs value={trendPeriod} onValueChange={setTrendPeriod}>
+                <TabsList className="h-8">
+                  {TREND_PERIOD_OPTIONS.map(opt => (
+                    <TabsTrigger key={opt.value} value={opt.value} className="text-xs px-2.5 h-7" title={opt.title}>
+                      {opt.label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+            </div>
           </CardHeader>
           <CardContent>
             <div className="h-[350px]">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={trendData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                <AreaChart data={visibleTrendData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                   <XAxis
                     dataKey="monthLabel"
