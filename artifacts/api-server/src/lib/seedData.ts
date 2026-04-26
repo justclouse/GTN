@@ -207,6 +207,14 @@ type RateDriftType = "STATUTORY" | "CONTRACT" | "PROGRAM" | "METHODOLOGY" | "MIX
 
 const EVENTS: Record<string, Record<string, {type: string; description: string; rateDriftType: RateDriftType; rateChangeReason: string; multipliers: Record<string, number>}>> = {
   ONCS: {
+    "9": {
+      type: "Specialty Pharmacy Chargeback Catch-Up",
+      description: "Month 9: Specialty pharmacy 340B chargeback claims for Q1–Q2 2024 batch-resolved in Sep with higher-than-modeled covered-entity attribution. Retro true-up of ~$5M against ONCS 340B reserve.",
+      rateDriftType: "UTILIZATION",
+      rateChangeReason: "Specialty 340B contract pharmacies submitted late chargeback claims for Q1–Q2 2024 that batch-resolved in Sep. Forecast assumed 22.0% effective chargeback rate; resolved attribution lifted the realized rate on the catch-up cohort to 25.9%, generating a one-time retro true-up.",
+      // 1.18x on 340B chargebacks → ~$5M variance
+      multipliers: { "340B_Chargebacks": 1.18 }
+    },
     "18": {
       type: "340B Covered Entity Expansion",
       description: "Month 18: 340B covered entity expansion drove 18% unit surge in 340B channel. Reserve accrual up ~$12M vs forecast due to higher-than-expected CE participation and contract pharmacy volume growth.",
@@ -225,6 +233,14 @@ const EVENTS: Record<string, Record<string, {type: string; description: string; 
     }
   },
   NEUR: {
+    "14": {
+      type: "Medicaid Managed-Care Mix Shift",
+      description: "Month 14: Texas Medicaid managed-care expansion shifted ~6% of NEUR commercial volume into the Medicaid MCO channel. Deeper supplemental rebates lifted blended Medicaid rebate rate ~2.4 ppt; ~$3M unfavorable.",
+      rateDriftType: "MIX",
+      rateChangeReason: "Texas Medicaid managed-care expansion (effective 1/1/2025) moved ~6% of NEUR's commercial volume into the Medicaid MCO channel. State supplemental rebates on the MCO book ride deeper than the federal URA floor — NEUR's blended Medicaid rebate rate stepped from 12.0% to 14.4% as the channel mix re-weighted.",
+      // 1.20x on Medicaid rebates → ~$3M variance + small mix shift
+      multipliers: { Medicaid_Rebates: 1.20, channel_Medicaid_MCO: 1.30, channel_Commercial: 0.94 }
+    },
     "20": {
       type: "Label Expansion - Medicaid Surge",
       description: "Month 20: FDA approval of new neurological indication drove 25% Medicaid utilization increase. Higher-acuity patients in Medicaid channel; reserve up ~$8M above forecast. URA recalculation pending.",
@@ -235,6 +251,22 @@ const EVENTS: Record<string, Record<string, {type: string; description: string; 
     }
   },
   CARD: {
+    "11": {
+      type: "Part D LIS Retro True-Up",
+      description: "Month 11: CMS released a delayed batch of Q3 2024 Part D Low-Income Subsidy claims, retro-attributing higher-utilization LIS members to plan-year start. ~$10M unfavorable Part D rebate true-up on CARD.",
+      rateDriftType: "UTILIZATION",
+      rateChangeReason: "Q3 2024 Part D LIS (Low-Income Subsidy) claims processed late by CMS arrived in Nov 2024; the prior-period catch-up retro-attributed higher-utilization LIS members back to plan-year start. CARD's effective Part D rebate rate stepped from a forecast of 6.0% to a realized 7.4% on the resolved cohort.",
+      // 1.23x on Medicare Part D → ~$10M variance at Eliquis-scale gross
+      multipliers: { Medicare_Part_D: 1.23 }
+    },
+    "16": {
+      type: "PBM Specialty-Mix Forecast Bias",
+      description: "Month 16: Q1 2025 PBM commercial rebate claims came in higher than the retail-pharmacy-weighted forecast model anticipated. Specialty pharmacy spend on CARD ran ~10% above plan; ~$5M unfavorable rebate true-up.",
+      rateDriftType: "METHODOLOGY",
+      rateChangeReason: "CARD's commercial rebate forecast model is built on a retail-pharmacy-weighted specialty mix. Q1 2025 actual specialty-pharmacy claims came in ~10% higher than that mix assumption — under-accruing the deeper specialty-tier rebates and lifting CARD's effective commercial rebate rate from 14.0% to 15.4% on a true-up basis.",
+      // 1.10x on commercial rebates → ~$5M variance at Eliquis-scale gross
+      multipliers: { Commercial_Rebates: 1.10 }
+    },
     "22": {
       type: "PBM Contract Renewal",
       description: "Month 22: Commercial rebate rate stepped up from 28% to 34% following PBM contract renewal for preferred formulary tier access. One-time true-up of prior months included. Estimated ~$15M incremental reserve.",
@@ -245,6 +277,14 @@ const EVENTS: Record<string, Record<string, {type: string; description: string; 
     }
   },
   IMMU: {
+    "12": {
+      type: "Wholesaler DSA Renegotiation",
+      description: "Month 12: Big-3 wholesaler renegotiated distribution service fees mid-Q4. IMMU's wholesaler fee rate stepped up ~1.6 ppt with retroactive credit notes against Q4 invoices; ~$1.5M unfavorable.",
+      rateDriftType: "CONTRACT",
+      rateChangeReason: "Mid-Q4 2024 distribution-service-agreement renegotiation with the Big-3 wholesalers added new fee-for-service line items (cold-chain handling, EDI surcharge). IMMU's wholesaler fee rate stepped from 4.0% to 5.6%, applied retroactively against Q4 invoices via credit notes.",
+      // 1.40x on wholesaler fees → ~$1.5M variance at Dupixent-scale gross
+      multipliers: { Wholesaler_Fees: 1.40 }
+    },
     "23": {
       type: "Copay Program Redesign",
       description: "Month 23: Copay assistance program raised maximum benefit cap and expanded eligibility. Redemption rate increased ~30%, driving ~$4M unfavorable variance vs forecast. Higher commercial pull-through expected to follow.",
@@ -256,11 +296,22 @@ const EVENTS: Record<string, Record<string, {type: string; description: string; 
   }
 };
 
+// Bump whenever EVENTS, PRODUCTS, channel mixes, base rates, or the
+// reserve_decisions seed payload changes — the seeder uses this to wipe and
+// re-seed instead of returning early.
+const SEED_VERSION = "2026-04-26.v3";
+
 export async function seedDatabase(): Promise<void> {
   const existing = await db.select().from(seededTable).limit(1);
-  if (existing.length > 0 && existing[0].done) {
-    logger.info("Database already seeded, skipping");
+  if (existing.length > 0 && existing[0].done && existing[0].version === SEED_VERSION) {
+    logger.info({ version: SEED_VERSION }, "Database already seeded at current version, skipping");
     return;
+  }
+  if (existing.length > 0 && existing[0].done) {
+    logger.info(
+      { storedVersion: existing[0].version, currentVersion: SEED_VERSION },
+      "Seed payload version changed — wiping and re-seeding",
+    );
   }
 
   logger.info("Seeding GTN database with 24 months of synthetic data...");
@@ -459,6 +510,6 @@ export async function seedDatabase(): Promise<void> {
 
   // Mark as seeded
   await db.delete(seededTable);
-  await db.insert(seededTable).values({ done: true });
+  await db.insert(seededTable).values({ done: true, version: SEED_VERSION });
   logger.info("Database seeding complete");
 }

@@ -106,4 +106,7 @@ export type ReserveDecision = typeof reserveDecisionsTable.$inferSelect;
 export const seededTable = pgTable("seeded", {
   id: serial("id").primaryKey(),
   done: boolean("done").notNull().default(false),
+  // Bumped whenever the seed payload (events, products, decisions, etc.) changes
+  // so the seeder knows to wipe & re-seed instead of returning early.
+  version: text("version").notNull().default(""),
 });

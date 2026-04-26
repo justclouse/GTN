@@ -374,14 +374,17 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
       : "";
 
     // If the top driver is a reserve rate change, surface *why* the rate moved
-    // by pulling the largest signed contribution's rateChangeReason. Without
-    // this, the rationale reads "reserve rate change contributed $11.1M" with
-    // no explanation of the underlying cause.
+    // by pulling the largest *same-sign* contribution's rateChangeReason. We
+    // only use a same-sign contribution to avoid the misleading case where the
+    // top driver is unfavorable but the only contribution carrying a reason is
+    // favorable (or vice-versa) — that would create a narrative mismatch.
+    // Without this, the rationale reads "reserve rate change contributed
+    // $11.1M" with no explanation of the underlying cause.
     let rateDriverDetail = "";
     if (topD && topD.key === "rateEffect") {
       const topRateContribution = topD.contributions.find(
         (c) => c.rateChangeReason && Math.sign(c.dollars) === Math.sign(topD.dollars),
-      ) ?? topD.contributions.find((c) => c.rateChangeReason);
+      );
       if (topRateContribution?.rateChangeReason) {
         const driftLabel = topRateContribution.rateDriftType
           ? ` (${topRateContribution.rateDriftType.toLowerCase()})`
