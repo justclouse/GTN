@@ -86,15 +86,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           <NavItem
             href="/"
             icon={LayoutDashboard}
-            label="Dashboard"
+            label="Command Center"
             active={location === "/"}
-            collapsed={collapsed}
-          />
-          <NavItem
-            href="/alerts"
-            icon={Bell}
-            label="Alerts Feed"
-            active={location.startsWith("/alerts")}
             collapsed={collapsed}
           />
           <NavItem
@@ -102,6 +95,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             icon={ClipboardCheck}
             label="Quarterly Review"
             active={location.startsWith("/quarterly-review")}
+            collapsed={collapsed}
+          />
+          <NavItem
+            href="/alerts"
+            icon={Bell}
+            label="Alerts Feed"
+            active={location.startsWith("/alerts")}
             collapsed={collapsed}
           />
           <NavItem

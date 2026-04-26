@@ -74,7 +74,7 @@ export default function About() {
             </div>
             <div className="flex-1">
               <div className="font-medium text-sm flex items-center gap-2">
-                Dashboard
+                Command Center
                 <Link href="/" className="text-xs text-primary hover:underline inline-flex items-center gap-0.5">
                   Open <ArrowRight className="h-3 w-3" />
                 </Link>

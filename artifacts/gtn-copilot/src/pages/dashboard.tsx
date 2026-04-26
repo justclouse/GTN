@@ -175,8 +175,8 @@ export default function Dashboard() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Portfolio Overview</h2>
-          <p className="text-sm text-muted-foreground mt-1">Historical patterns across the portfolio. For things requiring action now, see <Link href="/alerts" className="text-primary underline-offset-4 hover:underline">Alerts</Link>.</p>
+          <h2 className="text-2xl font-bold tracking-tight">Command Center</h2>
+          <p className="text-sm text-muted-foreground mt-1">Portfolio-wide reserve health at a glance. Drill into <Link href="/quarterly-review" className="text-primary underline-offset-4 hover:underline">Quarterly Review</Link> to act on the close, or jump straight to open <Link href="/alerts" className="text-primary underline-offset-4 hover:underline">Alerts</Link>.</p>
         </div>
       </div>
 
