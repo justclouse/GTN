@@ -73,7 +73,9 @@ export default function Dashboard() {
 
   const { kpis, heatmap, trendData, topAlerts } = dashboard;
 
-  const products = Array.from(new Set(heatmap.map(h => h.productCode)));
+  const productEntries = Array.from(
+    new Map(heatmap.map(h => [h.productCode, { code: h.productCode, name: h.productName }])).values()
+  );
   const categories = Array.from(new Set(heatmap.map(h => h.reserveCategory)));
 
   const getHeatmapColor = (variancePct: number) => {
@@ -191,14 +193,17 @@ export default function Dashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {products.map(p => (
-                      <tr key={p} className="border-b border-border last:border-0">
-                        <td className="px-4 py-3 font-medium">{p}</td>
+                    {productEntries.map(p => (
+                      <tr key={p.code} className="border-b border-border last:border-0">
+                        <td className="px-4 py-3 font-medium">
+                          <div>{p.name}</div>
+                          <div className="text-xs text-muted-foreground font-mono">{p.code}</div>
+                        </td>
                         {categories.map(c => {
-                          const cell = heatmap.find(h => h.productCode === p && h.reserveCategory === c);
+                          const cell = heatmap.find(h => h.productCode === p.code && h.reserveCategory === c);
                           if (!cell) return <td key={c} className="px-4 py-3 text-muted-foreground">-</td>;
 
-                          const href = `/alerts?product=${encodeURIComponent(p)}&category=${encodeURIComponent(c)}`;
+                          const href = `/alerts?product=${encodeURIComponent(p.code)}&category=${encodeURIComponent(c)}`;
                           return (
                             <td key={c} className="px-2 py-2">
                               <Link href={href}>
@@ -245,7 +250,7 @@ export default function Dashboard() {
                     <div className="p-4 hover:bg-muted/50 transition-colors cursor-pointer group">
                       <div className="flex justify-between items-start mb-2">
                         <div className="flex items-center gap-2">
-                          <span className="font-semibold text-sm">{alert.productCode}</span>
+                          <span className="font-semibold text-sm">{alert.productName}</span>
                           <span className="text-xs text-muted-foreground">{alert.monthLabel}</span>
                         </div>
                         {getSeverityBadge(alert.severity)}

@@ -164,8 +164,8 @@ export default function Alerts() {
                     <TableCell>{getSeverityBadge(alert.severity)}</TableCell>
                     <TableCell>{getStatusBadge(alert.status)}</TableCell>
                     <TableCell className="font-medium">
-                      {alert.productCode}
-                      <span className="block text-xs text-muted-foreground font-normal">{alert.productName}</span>
+                      {alert.productName}
+                      <span className="block text-xs text-muted-foreground font-mono font-normal">{alert.productCode}</span>
                     </TableCell>
                     <TableCell>{alert.reserveCategory.replace('_', ' ')}</TableCell>
                     <TableCell>{alert.monthLabel}</TableCell>

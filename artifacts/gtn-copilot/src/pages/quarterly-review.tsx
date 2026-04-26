@@ -456,11 +456,11 @@ export default function QuarterlyReview() {
                           data-testid={`row-product-${p.productCode}`}
                         >
                           <TableCell>
-                            <div className="font-mono font-semibold">
-                              {p.productCode}
-                            </div>
-                            <div className="text-[10px] text-muted-foreground">
+                            <div className="font-semibold">
                               {p.productName}
+                            </div>
+                            <div className="text-[10px] text-muted-foreground font-mono">
+                              {p.productCode}
                             </div>
                           </TableCell>
                           <TableCell className="text-right">
@@ -581,8 +581,9 @@ export default function QuarterlyReview() {
                         }}
                         data-testid={`row-alert-${a.id}`}
                       >
-                        <TableCell className="font-mono font-semibold">
-                          {a.productCode}
+                        <TableCell className="font-semibold">
+                          {a.productName}
+                          <span className="block text-[10px] text-muted-foreground font-mono font-normal">{a.productCode}</span>
                         </TableCell>
                         <TableCell className="text-sm">
                           {formatCategory(a.reserveCategory)}
@@ -812,7 +813,7 @@ function DrillInSheet({
 
   if (drill?.kind === "product") {
     const r = drill.row;
-    title = `${r.productCode} — ${r.productName}`;
+    title = `${r.productName}`;
     description = `Top driver: ${r.topReason || "—"}`;
     metricRows = [
       { label: "Gross Sales", value: formatDollars(r.grossSalesDollars) },
@@ -955,8 +956,8 @@ function DrillInSheet({
                   {drill.row.productRows.map((p) => (
                     <TableRow key={p.productCode}>
                       <TableCell className="text-xs">
-                        <div className="font-mono font-semibold">{p.productCode}</div>
-                        <div className="text-[10px] text-muted-foreground">{p.productName}</div>
+                        <div className="font-semibold">{p.productName}</div>
+                        <div className="text-[10px] text-muted-foreground font-mono">{p.productCode}</div>
                       </TableCell>
                       <TableCell className="text-xs font-mono text-right">
                         {formatDollars(p.reservesForecastDollars)}
@@ -1004,7 +1005,7 @@ function DrillInSheet({
                         <div className="flex items-center justify-between gap-2">
                           <div className="min-w-0">
                             <div className="text-sm font-medium">
-                              {c.productCode} · {formatCategory(c.reserveCategory)}
+                              {c.productName ?? c.productCode} · {formatCategory(c.reserveCategory)}
                             </div>
                             <div className="text-[10px] text-muted-foreground font-mono">
                               {c.monthLabel}
@@ -1022,7 +1023,7 @@ function DrillInSheet({
                           >
                             <div className="flex items-center gap-1.5 mb-1">
                               <span className="text-[9px] uppercase tracking-wider text-muted-foreground font-mono">
-                                Why {c.productCode}'s rate moved:
+                                Why {c.productName ?? c.productCode}'s rate moved:
                               </span>
                               {c.rateDriftType && (
                                 <RateDriftBadge type={c.rateDriftType} />
@@ -1068,7 +1069,7 @@ function DrillInSheet({
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
                           <div className="text-sm font-medium">
-                            {a.productCode} · {formatCategory(a.reserveCategory)}
+                            {a.productName} · {formatCategory(a.reserveCategory)}
                           </div>
                           <div className="text-[10px] text-muted-foreground font-mono">
                             {a.monthLabel}

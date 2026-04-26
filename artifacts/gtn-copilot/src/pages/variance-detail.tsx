@@ -193,7 +193,7 @@ export default function VarianceDetail() {
                 >
                   <div className="flex items-center gap-2 mb-1">
                     <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-mono">
-                      Why {alert.productCode}'s reserve rate was wrong
+                      Why {alert.productName}'s reserve rate was wrong
                     </div>
                     {alert.rateDriftType && (
                       <RateDriftBadge type={alert.rateDriftType} />
