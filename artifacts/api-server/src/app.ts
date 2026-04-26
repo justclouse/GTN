@@ -3,7 +3,7 @@ import cors from "cors";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
-import { seedDatabase, seedReserveDecisions } from "./lib/seedData";
+import { seedDatabase } from "./lib/seedData";
 
 const app: Express = express();
 
@@ -33,10 +33,8 @@ app.use(express.urlencoded({ extended: true }));
 app.use("/api", router);
 
 // Seed database in background on startup
-seedDatabase()
-  .then(() => seedReserveDecisions())
-  .catch((err) => {
-    logger.error({ err }, "Failed to seed database");
-  });
+seedDatabase().catch((err) => {
+  logger.error({ err }, "Failed to seed database");
+});
 
 export default app;

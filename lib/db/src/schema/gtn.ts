@@ -86,20 +86,3 @@ export const seededTable = pgTable("seeded", {
   id: serial("id").primaryKey(),
   done: boolean("done").notNull().default(false),
 });
-
-export const reserveDecisionsTable = pgTable("reserve_decisions", {
-  id: serial("id").primaryKey(),
-  quarter: text("quarter").notNull(),
-  productCode: text("product_code"),
-  reserveCategory: text("reserve_category"),
-  action: text("action").notNull(),
-  amountDollars: real("amount_dollars").notNull(),
-  rationale: text("rationale").notNull(),
-  decidedBy: text("decided_by").notNull(),
-  decidedAt: timestamp("decided_at", { withTimezone: true }).notNull().defaultNow(),
-  status: text("status").notNull().default("FINAL"),
-});
-
-export const insertReserveDecisionSchema = createInsertSchema(reserveDecisionsTable).omit({ id: true, decidedAt: true });
-export type InsertReserveDecision = z.infer<typeof insertReserveDecisionSchema>;
-export type ReserveDecision = typeof reserveDecisionsTable.$inferSelect;
