@@ -1,0 +1,599 @@
+# GTN Reserves AI Co-Pilot — Phase 4 Requirements (Data Foundation)
+
+This phase builds the foundational data layer the rest of the application has been pretending to have. Up to now, the demo has shown variances and drivers without a credible underlying data architecture. Phase 4 fixes that by adding: a Data Intake page, an explicit Raw Data layer with the right granularity, deterministic Detection Rules that surface variance events from the data, and a Driver Attribution capture layer that ties detected events back to real-world causes.
+
+**Scope:** Four new pages/sections, plus an extension of the synthetic data schema. No changes to the existing Dashboard, Alerts Feed, Variance Detail, Scenario Planner, or Quarterly Review pages — they remain as-is and will simply read from the richer data underneath.
+
+**Estimated build time:** ~2–3 hours with Replit agent. Largest phase yet.
+
+**Why this matters:** This phase is what transforms the tool from “demo with synthetic numbers” to “system architecture with provenance.” When an interviewer asks “where does this data come from and how does the system know what changed?” — Phase 4 is the answer.
+
+-----
+
+## Architectural Context
+
+The full architecture, top to bottom:
+
+```
+Layer 1:  DATA INTAKE
+          → Source systems (SAP, claims, contracts, government feeds)
+          → Visualized on the Intake page
+          → Status, lag, refresh cadence shown per source
+
+Layer 2:  RAW DATA
+          → Normalized fact tables
+          → Granular: product × channel × payer × period × metric
+          → Inspectable in a Raw Data Browser
+
+Layer 3:  METRICS & CHANGE DETECTION
+          → Computed metrics derived from raw data
+          → Detection rules flag material change events
+          → Output: typed variance events with metric attribution
+
+Layer 4:  DRIVER ATTRIBUTION
+          → Detected events tagged with real-world drivers
+          → Tagging is human-confirmed, system-suggested
+          → Stored as a structured layer over events
+
+Layer 5:  EXISTING APPLICATION (unchanged)
+          → Dashboard, Alerts, Variance Detail, Quarterly Review,
+            Scenario Planner all read from layers 2–4
+```
+
+Phase 4 builds Layers 1–4. The existing UI continues to work but now sits on real data lineage.
+
+-----
+
+## Feature 1: Data Intake Page
+
+### Where it goes
+
+New top-level navigation item. Add to left nav above the existing pages: **Data Intake** (icon: ⤓ or 🔌).
+
+### What it shows
+
+A visual representation of every data source feeding the system, organized by cluster, with status indicators. This was originally specified as Feature §4.0 in Phase 1 but was never built. Build it now, and make it functional in the sense that clicking a source reveals what’s in it.
+
+### Layout
+
+Three-column flow diagram:
+
+```
+[ SOURCE SYSTEMS ]  →  [ INTAKE & STAGING ]  →  [ RESERVES ENGINE ]
+```
+
+### Cluster A: Sales & Distribution (SAP / wholesaler EDI)
+
+|Source                  |Refresh       |Status     |Lag    |What it provides                             |
+|------------------------|--------------|-----------|-------|---------------------------------------------|
+|Gross Sales (units, WAC)|Daily 04:00 ET|🟢 Connected|None   |Units sold by product/channel/customer/period|
+|Returns                 |Weekly        |🟢 Connected|1 week |Wholesaler/pharmacy returns by product       |
+|Prompt Pay Discounts    |Daily         |🟢 Connected|None   |Early-payment discounts                      |
+|Inventory Mgmt Fees     |Monthly       |🟢 Connected|30 days|Wholesaler holding fees                      |
+|DSA / Fee-for-Service   |Monthly       |🟢 Connected|30 days|Distribution service agreement fees          |
+|GPO Admin Fees          |Monthly       |🟢 Connected|30 days|GPO administrative fees                      |
+|867/852 EDI             |Weekly        |🟡 Lagged   |1 week |Wholesaler sales-out and inventory           |
+|Channel Inventory       |Weekly        |🟢 Connected|1 week |Weeks-on-hand by channel                     |
+
+### Cluster B: Commercial Contracts
+
+|Source                    |Refresh    |Status     |Lag    |What it provides                                                |
+|--------------------------|-----------|-----------|-------|----------------------------------------------------------------|
+|Commercial Rebate Accruals|Monthly    |🟢 Connected|None   |PBM/plan rebate accruals                                        |
+|Performance Rebates       |Quarterly  |🟢 Connected|30 days|Volume/share-tier rebate triggers                               |
+|Data Fees                 |Monthly    |🟢 Connected|30 days|PBM/plan data fees                                              |
+|Service Fees              |Monthly    |🟢 Connected|30 days|Commercial admin fees                                           |
+|Contract Chargebacks      |Daily      |🟢 Connected|None   |Class-of-trade pricing chargebacks                              |
+|**Contract Master**       |Event-based|🟢 Connected|None   |**Contract effective dates, rate tiers, performance thresholds**|
+|**Formulary Tier Changes**|Monthly    |🟡 Lagged   |30 days|**Tier moves by plan and product**                              |
+
+### Cluster C: Government Programs
+
+|Source                                 |Refresh    |Status     |Lag       |What it provides                         |
+|---------------------------------------|-----------|-----------|----------|-----------------------------------------|
+|Medicaid FFS Claims (CMS-R-144)        |Quarterly  |🟡 Lagged   |6–9 months|FFS utilization by state                 |
+|Medicaid MCO Utilization               |Quarterly  |🟡 Lagged   |6–9 months|MCO utilization separate from FFS        |
+|State Supplemental Rebates             |Monthly    |🔴 Manual   |Varies    |Supplemental agreements outside MDRP     |
+|340B Chargebacks                       |Daily      |🟢 Connected|None      |CE and contract pharmacy claims          |
+|340B CE Registry                       |Monthly    |🟢 Connected|30 days   |Active CE list, contract pharmacy network|
+|Medicare Part D — Manufacturer Discount|Quarterly  |🟢 Connected|90 days   |Post-IRA discount data                   |
+|TRICARE Rebates                        |Quarterly  |🟢 Connected|90 days   |DoD pharmacy rebates                     |
+|PHS / FSS Pricing                      |Monthly    |🟢 Connected|30 days   |VA/DoD federal pricing                   |
+|**IRA Maximum Fair Price (MFP)**       |Event-based|🟡 Lagged   |Varies    |MFP effective dates and prices           |
+|VA / DoD Direct Sales                  |Monthly    |🟢 Connected|30 days   |Federal direct purchase data             |
+
+### Cluster D: Patient Support
+
+|Source                    |Refresh|Status     |Lag    |What it provides            |
+|--------------------------|-------|-----------|-------|----------------------------|
+|Copay Card Redemptions    |Weekly |🟢 Connected|1 week |Claims-based redemption data|
+|Patient Assistance Program|Monthly|🟢 Connected|30 days|Free drug program data      |
+|Specialty Pharmacy Data   |Monthly|🔴 Manual   |30 days|Siloed channel detail       |
+
+### Cluster E: Pricing & Reference
+
+|Source        |Refresh  |Status     |Lag    |What it provides          |
+|--------------|---------|-----------|-------|--------------------------|
+|WAC           |Daily    |🟢 Connected|None   |List price                |
+|AWP           |Daily    |🟢 Connected|None   |Reference pricing         |
+|AMP           |Quarterly|🟢 Connected|30 days|Medicaid base for URA     |
+|ASP           |Quarterly|🟢 Connected|60 days|Part B reference          |
+|Best Price    |Quarterly|🟢 Connected|30 days|Medicaid Best Price calc  |
+|Non-FAMP / FCP|Quarterly|🟢 Connected|30 days|Federal pricing references|
+
+### Cluster F: Forecast Inputs (Internal)
+
+|Source                 |Refresh    |Status     |Lag |What it provides                            |
+|-----------------------|-----------|-----------|----|--------------------------------------------|
+|Forecast — BOP         |Quarterly  |🟢 Connected|None|Beginning-of-period forecast                |
+|Forecast — Mid-Cycle   |Quarterly  |🟢 Connected|None|Mid-cycle refresh                           |
+|Forecast — EOP         |Quarterly  |🟢 Connected|None|End-of-period landing                       |
+|Brand Strategy Inputs  |Event-based|🟢 Connected|None|Contract changes, launches, label expansions|
+|Channel Mix Assumptions|Quarterly  |🟢 Connected|None|Projected channel weights                   |
+
+### Cluster G: External Events (NEW — critical for driver attribution)
+
+|Source                      |Refresh    |Status     |Lag |What it provides                                                             |
+|----------------------------|-----------|-----------|----|-----------------------------------------------------------------------------|
+|**Regulatory Calendar**     |Manual     |🟢 Connected|None|**CMS rule changes, IRA effective dates, state policy changes**              |
+|**FDA Approval Calendar**   |Event-based|🟢 Connected|None|**Label expansions, new indications**                                        |
+|**Internal Methodology Log**|Event-based|🟢 Connected|None|**Reserve methodology changes, lag-curve updates, assumption recalibrations**|
+
+### UI behavior
+
+- Each cluster gets a subtle background color and border.
+- Each source row is clickable — opens a side panel showing:
+  - Field-level schema (what columns/metrics this source provides)
+  - Last refresh timestamp
+  - Record count for the current period
+  - Sample rows (5 rows of synthetic data)
+  - “Used by these reserve categories: …”
+- Status legend in corner: 🟢 Connected · 🟡 Lagged · 🔴 Manual
+- The middle column (Intake & Staging) is hard-coded with four boxes: Data Lake, TM1 Cubes, Master Data Management, Reconciliation Engine.
+- Right column shows the existing Reserves Engine box with sub-labels: Variance Detection, Driver Attribution, Forecast vs Actual Reconciliation, AI Narrative Layer.
+
+-----
+
+## Feature 2: Raw Data Browser
+
+### Where it goes
+
+New top-level navigation item below Data Intake: **Raw Data** (icon: 🗂 or 📊).
+
+### What it shows
+
+A queryable inspector for the underlying fact tables. Lets the user (or an interviewer) actually see the data the engine is computing on.
+
+### Tables to expose
+
+#### 2.1 `gross_sales` — the foundation
+
+Columns: `product_code`, `channel`, `customer_segment`, `period_month`, `units`, `wac`, `gross_dollars`
+
+Row count: ~24 months × 4 products × 7 channels × ~3 customer segments = ~2,000 rows
+
+#### 2.2 `reserves_accrual` — what the team booked
+
+Columns: `product_code`, `reserve_category`, `period_month`, `forecast_version` (BOP/Mid/EOP), `accrued_dollars`, `accrual_rate_pct`, `units_basis`, `forecaster`, `methodology_version`
+
+#### 2.3 `reserves_actual` — what was actually paid/owed
+
+Columns: `product_code`, `reserve_category`, `period_month`, `actual_dollars`, `actual_rate_pct`, `units_basis`, `claim_date_received`, `claim_period_covered`
+
+This is the table that exposes the **lag** — rows where `claim_date_received` is much later than `claim_period_covered` are the late-arriving Medicaid claims.
+
+#### 2.4 `channel_mix` — derived
+
+Columns: `product_code`, `period_month`, `channel`, `units`, `mix_pct`, `mix_pct_change_vs_prior_month`, `mix_pct_change_vs_forecast`
+
+#### 2.5 `pricing_master` — reference prices
+
+Columns: `product_code`, `effective_date`, `wac`, `awp`, `amp`, `asp`, `best_price`, `non_famp`, `mfp` (nullable for non-IRA drugs)
+
+#### 2.6 `contract_master` — NEW
+
+Columns: `contract_id`, `product_code`, `payer_or_channel`, `effective_date`, `expiration_date`, `rebate_rate_base`, `rebate_rate_tier_thresholds` (JSON), `formulary_tier`, `performance_terms` (JSON), `last_amendment_date`
+
+#### 2.7 `external_events` — NEW (critical)
+
+Columns: `event_id`, `event_type` (enum), `event_date`, `affected_products` (array), `affected_categories` (array), `description`, `source`, `expected_impact_direction`, `expected_impact_magnitude`
+
+`event_type` enum:
+
+- `contract_renegotiation`
+- `formulary_tier_change`
+- `new_contract_win`
+- `contract_loss`
+- `performance_rebate_triggered`
+- `cms_rule_change`
+- `ira_mfp_effective`
+- `ira_redesign_effective`
+- `state_medicaid_policy_change`
+- `340b_program_change`
+- `inflation_penalty_triggered`
+- `label_expansion`
+- `competitor_launch`
+- `pricing_strategy_change`
+- `methodology_recalibration`
+- `lag_curve_update`
+- `one_time_settlement`
+
+This is the table that makes driver attribution possible. Each external event is a row. When the detection engine flags a variance, it cross-references this table for events that overlap in time and product.
+
+#### 2.8 `methodology_log` — NEW
+
+Columns: `change_id`, `change_date`, `change_type`, `affected_categories`, `previous_methodology`, `new_methodology`, `expected_one_time_impact`, `author`
+
+Captures internal methodology changes separately from external events.
+
+### UI behavior
+
+- Each table has its own tab.
+- Default view: 50 rows, sorted by most recent period.
+- Filterable by product, period, category.
+- Export to CSV button (functional — exports the visible rows).
+- Total row count shown at top.
+- Schema view: click “Schema” tab to see column types and descriptions.
+
+### Why this matters for the demo
+
+When an interviewer asks “show me the data,” you literally show them the data. This is the move that converts the tool from “I made a frontend over fake numbers” to “this is a working architecture with real lineage.” It also gives you the moment to say: *“Driver attribution isn’t magic — it’s a join between this fact table and the external events table, with the human confirming the match.”*
+
+-----
+
+## Feature 3: Metrics & Detection Rules
+
+### Where it goes
+
+New page: **Detection Rules** (icon: ⚙️ or 🎯). Below Raw Data in the left nav.
+
+### What it shows
+
+The deterministic rules engine that scans the raw data, computes metrics, and flags variance events. Each rule is inspectable, configurable (in theory — for the demo, sliders are fine), and shows what it’s currently catching.
+
+### Required metrics — derived from raw data, not magic
+
+For each `(product × reserve_category × period)` combination, compute:
+
+#### 3.1 Volume metric
+
+- `units_actual` (from gross_sales)
+- `units_forecast` (from forecast version in reserves_accrual.units_basis)
+- `units_variance_pct` = (actual − forecast) / forecast
+- `units_variance_dollars` = units_variance × prior_period_rate × prior_period_price
+
+#### 3.2 Price metric
+
+- `wac_actual`
+- `wac_forecast`
+- `price_variance_pct`
+- `price_variance_dollars` = forecast_units × (actual_price − forecast_price) × forecast_rate
+
+#### 3.3 Channel mix metric
+
+- For each channel: `mix_actual_pct`, `mix_forecast_pct`, `mix_delta_ppts`
+- `mix_variance_dollars` = sum across channels of (mix_delta × channel_units × channel_rate_differential)
+
+#### 3.4 Rate metric (the residual)
+
+- `rate_actual_pct` = actual_dollars / actual_gross_for_category
+- `rate_forecast_pct` = accrual_rate_pct from reserves_accrual
+- `rate_variance_ppts` = actual − forecast
+- `rate_variance_dollars` = forecast_units × forecast_price × forecast_mix × (actual_rate − forecast_rate)
+
+#### 3.5 Timing/true-up metric
+
+- `prior_period_adjustments` = sum of `actual_dollars` where `claim_period_covered` ≠ current period
+- This isolates late-arriving claims from current-period activity
+
+### Detection rules
+
+Each rule scans the metrics above and emits a typed variance event. Display as cards on the Detection Rules page with status (active/inactive), threshold, and current matches.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  Rule 1: Material Variance                                  │
+│  Active · Threshold: $1M absolute AND 5% relative           │
+│                                                             │
+│  Logic:                                                     │
+│  IF |actual − forecast| > $1M                              │
+│     AND |actual − forecast| / forecast > 5%                │
+│  THEN emit variance_event                                   │
+│                                                             │
+│  Currently matching: 12 events in last 4 quarters           │
+│  [ View matches → ]                                         │
+└─────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────┐
+│  Rule 2: Rate Effect Dominant                               │
+│  Active · Threshold: rate effect > 60% of total variance    │
+│                                                             │
+│  Logic:                                                     │
+│  IF |rate_variance_dollars| / |total_variance_dollars| > 60%│
+│  THEN tag event as 'rate-driven'                            │
+│  AND query external_events for matching drivers             │
+│                                                             │
+│  Currently matching: 7 events                               │
+│  [ View matches → ]                                         │
+└─────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────┐
+│  Rule 3: Volume Effect Dominant                             │
+│  Threshold: volume effect > 50% of total variance           │
+│  Currently matching: 3 events                               │
+└─────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────┐
+│  Rule 4: Channel Mix Shift                                  │
+│  Threshold: any channel mix delta > 2 ppts                  │
+│  Currently matching: 4 events                               │
+└─────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────┐
+│  Rule 5: Lag-Driven True-Up                                 │
+│  Threshold: prior_period_adjustments > $1M                  │
+│  Currently matching: 2 events (both Medicaid)               │
+└─────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────┐
+│  Rule 6: Coincident External Event                          │
+│  Logic: variance_event.period overlaps external_event.date  │
+│         AND product/category match                          │
+│  Effect: auto-suggests driver from external_events          │
+│  Currently matching: 5 of 12 variances have suggested driver│
+└─────────────────────────────────────────────────────────────┘
+```
+
+### UI behavior
+
+- Rules are read-only configurable in this demo (sliders shown but changes don’t persist).
+- Each rule has a “View matches” link that filters the alerts feed to events caught by that rule.
+- A “Coverage” stat at the top of the page: “12 of 12 material variances detected · 5 have system-suggested drivers · 7 require manual tagging.”
+
+### Why this matters
+
+This page is the answer to “how does the system know what changed?” The answer is: deterministic math on the raw data, with thresholds the team configures. No ML black box. Every flagged variance is traceable to a specific rule and a specific data slice.
+
+-----
+
+## Feature 4: Driver Attribution Capture & Display
+
+### Where it goes
+
+- **Variance Detail page** — new section between the Recommendation module and the Variance Decomposition.
+- **Quarterly Review page** — new column on the Per-Product Variance Detail and By Reserve Category tables: “Driver.”
+
+### What it shows on Variance Detail
+
+```
+DRIVER ATTRIBUTION
+
+Status: ⚠ Untagged · Required before submitting recommendation
+
+System suggestion (based on Rule 6):
+  ▸ Contract renegotiation — CARD PBM contract amendment
+    effective Sep 2025 (contract_id: CTR-2024-CARD-01)
+    Confidence: High (event date overlaps variance period;
+    affected product matches)
+    [ Accept suggestion ]   [ Reject and tag manually → ]
+
+OR tag manually:
+  ( ) Contract renegotiation
+  ( ) Performance rebate threshold triggered
+  ( ) Formulary tier change
+  ( ) New contract win/loss
+  ( ) IRA / regulatory change
+  ( ) State Medicaid policy change
+  ( ) 340B program change
+  ( ) Inflation penalty triggered
+  ( ) Label expansion / utilization mix shift
+  ( ) Competitor launch
+  ( ) Pricing strategy change (internal)
+  ( ) Methodology recalibration (internal)
+  ( ) Lag-curve update (internal)
+  ( ) One-time settlement
+  ( ) Other (specify) ___________
+
+  Confidence: ( ) High  ( ) Medium  ( ) Low
+
+  Supporting evidence (optional):
+  [ Link contract_id ]  [ Link external_event_id ]
+  [ Link methodology_log_id ]  [ Free text: __________ ]
+
+  [ Cancel ]   [ Submit Driver Tag → ]
+```
+
+After tagging:
+
+```
+DRIVER ATTRIBUTION
+
+Status: ✓ Tagged
+Driver: Contract Renegotiation
+Confidence: High
+Tagged by: K. Patel (Medicaid Reserves Lead) · 2025-08-14
+Supporting evidence: Contract CTR-2024-CARD-01 (amendment effective Sep 2025)
+Recurring: Yes (will affect future quarters until contract reset)
+
+[ Edit tag ]
+```
+
+### What it shows on Quarterly Review tables
+
+Add a “DRIVER” column to the Per-Product and By Reserve Category tables:
+
+```
+Per-Product Variance Detail
+
+PRODUCT │ TOP REASON          │ NET VARIANCE │ ACTION   │ DRIVER                  │ ALERTS
+CARD    │ Reserve rate change │   +$14.81M   │ INCREASE │ Contract renegotiation  │ #16 →
+ONCS    │ Reserve rate change │   −$5.88M    │ RELEASE  │ Methodology recalib.    │ #15 →
+IMMU    │ Reserve rate change │   +$3.65M    │ INCREASE │ ⚠ Untagged              │ #18 →
+```
+
+The “⚠ Untagged” cell is a button — clicking it opens the tag modal directly without leaving the page.
+
+### What this requires from the data
+
+Pre-seed the `external_events` table with events that align to the existing 5 pre-baked variance events from the original spec:
+
+|Variance event                           |external_events row                                                                                                         |
+|-----------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
+|Month 18 — Oncosure 340B Surge           |`event_type=340b_program_change`, description=CE registry expansion, affected: ONCS, 340B Chargebacks                       |
+|Month 20 — Neurovance Label Expansion    |`event_type=label_expansion`, description=FDA approval new indication, affected: NEUR, Medicaid Rebates                     |
+|Month 22 — Cardiolex PBM Contract Renewal|`event_type=contract_renegotiation`, description=PBM Contract CTR-2024-CARD-01 amendment, affected: CARD, Commercial Rebates|
+|Month 23 — Immunoboost Copay Redesign    |`event_type=pricing_strategy_change`, description=Copay program cap raised, affected: IMMU, Copay Cards                     |
+|Month 24 — Oncosure Medicaid True-Up     |`methodology_log` entry: `change_type=lag_curve_update`, description=Late-arriving Medicaid claims true-up                  |
+
+Detection Rule 6 will then automatically match these events to their corresponding variances and suggest drivers.
+
+For all *other* (smaller) variances in the synthetic data, leave them untagged. This is honest — the demo shows that some variances have system-suggested drivers, some require manual tagging, and the coverage rate is visible.
+
+-----
+
+## Feature 5: Driver Attribution Analytics View
+
+### Where it goes
+
+New top-level navigation item: **Driver Attribution** (below the existing Quarterly Review). Icon: 🔖 or 🏷.
+
+### What it shows
+
+#### Top section: Coverage transparency
+
+```
+DRIVER ATTRIBUTION COVERAGE
+
+Current Quarter (Q4 2025):
+  3 of 12 material variances tagged   (25%)
+  5 have system suggestions pending acceptance
+  4 require manual investigation
+
+Coverage Trend (last 6 quarters):  41% average
+  Q3 2025: 67%   Q2 2025: 50%   Q1 2025: 33%
+  Q4 2024: 42%   Q3 2024: 25%   Q2 2024: 33%
+
+⚠ Coverage below 70% means root-cause analysis is being skipped at close.
+```
+
+#### Middle section: Driver roll-up (tagged variances only)
+
+```
+DRIVER ATTRIBUTION — TAGGED VARIANCES (Last 6 Quarters)
+
+Driver category                       Total $    Count   Avg per event
+────────────────────────────────────────────────────────────────────
+Contract renegotiation                $42.3M       8     $5.3M
+Methodology recalibration             $28.7M       4     $7.2M
+Label expansion                       $19.4M       2     $9.7M
+340B program change                   $14.1M       3     $4.7M
+IRA / regulatory                      $11.0M       2     $5.5M
+Performance rebate threshold          $8.8M        3     $2.9M
+Pricing strategy change (internal)    $6.2M        2     $3.1M
+Lag-curve update                      $4.5M        1     $4.5M
+
+Total tagged variance:                $135.0M      25
+Untagged variance (last 6 quarters):  $94.2M       36
+
+⚠ Caveat: 41% coverage means 59% of variance dollars are not attributed.
+   Coverage improvement is the leading indicator of attribution quality.
+```
+
+#### Bottom section: Recurring vs one-time
+
+```
+RECURRENCE PROFILE
+
+Recurring drivers (impact persists in future quarters):
+  Contract renegotiation       $42.3M   31% of tagged
+  Label expansion              $19.4M   14%
+  340B program change          $14.1M   10%
+  IRA / regulatory             $11.0M    8%
+  Total recurring:             $86.8M   64%
+
+One-time drivers (impact resolves):
+  Methodology recalibration    $28.7M   21%
+  Performance rebate trigger   $8.8M     7%
+  Lag-curve update             $4.5M     3%
+  Total one-time:              $48.2M   36%
+
+Recommendation: Forecasters should embed recurring driver impacts into
+forward accruals; treat one-time impacts as discrete items.
+```
+
+### Why this matters
+
+This view answers two questions a Director-level interviewer cares about:
+
+1. *“How do we know root-cause analysis is happening?”* → Coverage rate.
+1. *“What’s actually moving our reserves over time?”* → Driver roll-up.
+
+And critically, the view never claims more than the data supports. Untagged variances are visible. Coverage is honest. The aggregations are explicitly limited to tagged events.
+
+-----
+
+## Build Order
+
+|#|Feature                                                                                  |Time  |Dependencies  |
+|-|-----------------------------------------------------------------------------------------|------|--------------|
+|1|Extend synthetic data: add `external_events`, `methodology_log`, `contract_master` tables|30 min|None          |
+|2|Data Intake page                                                                         |25 min|None          |
+|3|Raw Data Browser                                                                         |30 min|Feature 1     |
+|4|Detection Rules page                                                                     |25 min|Feature 1     |
+|5|Driver Attribution capture (Variance Detail + Quarterly Review column)                   |30 min|Feature 1     |
+|6|Driver Attribution analytics view                                                        |25 min|Features 1 & 5|
+
+**Total: ~2.5–3 hours**
+
+-----
+
+## Acceptance Criteria
+
+The Phase 4 build is complete when:
+
+1. The synthetic database has new tables: `external_events`, `methodology_log`, `contract_master`, plus extended `gross_sales`, `reserves_accrual`, `reserves_actual`, `channel_mix`, `pricing_master`.
+1. The 5 pre-baked variance events have corresponding rows in `external_events` or `methodology_log`.
+1. Data Intake page exists at top-level nav with all 7 clusters and clickable sources.
+1. Clicking a source opens a side panel with schema, last refresh, sample rows.
+1. Raw Data Browser exists at top-level nav with 8 tabs, one per fact table.
+1. Each tab is filterable, sortable, and exportable.
+1. Detection Rules page exists with 6 rule cards, each with logic shown and current match count.
+1. Variance Detail page has a Driver Attribution section showing tagged or untagged state.
+1. The 5 pre-baked variance events show as tagged (or with system suggestions ready to accept). Other variances show as untagged with a manual-tag button.
+1. Quarterly Review tables have a Driver column with tag values or untagged indicators.
+1. Driver Attribution analytics view exists at top-level nav with coverage, roll-up, and recurrence sections.
+1. Coverage metrics are honest — they reflect actual tagged counts in the database, not fabricated percentages.
+1. No AI narrative anywhere fabricates a driver. If a variance is untagged, the narrative says “Driver attribution pending.”
+
+-----
+
+## What This Phase Does NOT Add
+
+- Real connections to SAP, TM1, or any external system
+- Real authentication or multi-user tagging workflow
+- Persistent storage of newly-tagged variances across page refreshes (in-session is fine for demo)
+- ML-based driver inference (system only suggests based on deterministic event-overlap rules)
+- Automatic recurrence detection (recurring vs one-time is set as a static field on each event_type)
+
+These remain out of scope.
+
+-----
+
+## The Demo Story This Unlocks
+
+After Phase 4, the demo flow becomes:
+
+1. **Start at Data Intake** — “Here’s everything feeding the system. Some sources are real-time; some lag; some are still manual today.”
+1. **Drop into Raw Data** — “This is the actual fact data. Variance computations are deterministic joins on these tables.”
+1. **Show Detection Rules** — “This is how the system surfaces material change events. Six deterministic rules, each inspectable.”
+1. **Click into a Variance** — “Here’s a flagged variance. The rule that caught it is shown. The decomposition is shown. And here’s the driver — captured by the analyst at decision time, with a link to the underlying contract amendment.”
+1. **End at Driver Attribution** — “And here’s the longitudinal view. Over six quarters, contract renegotiations have driven 31% of our tagged variance. Coverage rate is 41%, which means we have work to do on root-cause discipline.”
+
+That sequence answers every question a sophisticated interviewer can ask. It demonstrates:
+
+- Data lineage you can actually point to
+- Deterministic logic you can defend to auditors
+- Honest coverage metrics that don’t pretend the system knows what it doesn’t
+- A longitudinal view that turns the tool into institutional memory rather than a glorified close report
+
+This is the architecture that takes the demo from “interesting prototype” to “credible operating model.”
