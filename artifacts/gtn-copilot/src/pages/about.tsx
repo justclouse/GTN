@@ -197,29 +197,29 @@ export default function About() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <ProductCard
               code="ONCS"
-              name="Oncosure"
-              comp="Keytruda (pembrolizumab)"
+              name="Keytruda"
+              comp="pembrolizumab"
               indication="Specialty oncology • $150K/yr"
               scale="$2.4B/yr gross"
             />
             <ProductCard
               code="CARD"
-              name="Cardiolex"
-              comp="Eliquis (apixaban)"
+              name="Eliquis"
+              comp="apixaban"
               indication="Broad cardiology • $5K/yr"
               scale="$4.5B/yr gross"
             />
             <ProductCard
               code="NEUR"
-              name="Neurovance"
-              comp="Ocrevus (ocrelizumab)"
+              name="Ocrevus"
+              comp="ocrelizumab"
               indication="Neurology specialty • $80K/yr"
               scale="$960M/yr gross"
             />
             <ProductCard
               code="IMMU"
-              name="Immunoboost"
-              comp="Dupixent (dupilumab)"
+              name="Dupixent"
+              comp="dupilumab"
               indication="Immunology biologic • $60K/yr"
               scale="$1.1B/yr gross"
             />

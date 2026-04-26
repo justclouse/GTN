@@ -95,10 +95,10 @@ export default function ScenarioPlanner() {
                   <SelectValue placeholder="Select product" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ONCS">Oncosure (ONCS)</SelectItem>
-                  <SelectItem value="CARD">Cardiolex (CARD)</SelectItem>
-                  <SelectItem value="NEUR">Neurovance (NEUR)</SelectItem>
-                  <SelectItem value="IMMU">Immunoboost (IMMU)</SelectItem>
+                  <SelectItem value="ONCS">Keytruda (ONCS)</SelectItem>
+                  <SelectItem value="CARD">Eliquis (CARD)</SelectItem>
+                  <SelectItem value="NEUR">Ocrevus (NEUR)</SelectItem>
+                  <SelectItem value="IMMU">Dupixent (IMMU)</SelectItem>
                 </SelectContent>
               </Select>
             </div>

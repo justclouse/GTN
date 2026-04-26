@@ -14,28 +14,28 @@ import { logger } from "./logger";
 const PRODUCTS = [
   {
     code: "ONCS",
-    name: "Oncosure",
+    name: "Keytruda",
     therapeuticArea: "Oncology",
     annualCostPerPatient: 150000,
     primaryChannels: "340B-heavy (~45%), Medicare, Commercial",
   },
   {
     code: "CARD",
-    name: "Cardiolex",
+    name: "Eliquis",
     therapeuticArea: "Cardiology",
     annualCostPerPatient: 5000,
     primaryChannels: "Commercial-heavy, Medicare Part D, some Medicaid",
   },
   {
     code: "NEUR",
-    name: "Neurovance",
+    name: "Ocrevus",
     therapeuticArea: "Neurology",
     annualCostPerPatient: 80000,
     primaryChannels: "Mixed: Medicaid, Commercial, 340B",
   },
   {
     code: "IMMU",
-    name: "Immunoboost",
+    name: "Dupixent",
     therapeuticArea: "Immunology",
     annualCostPerPatient: 60000,
     primaryChannels: "Commercial-heavy, copay-card-heavy",
@@ -299,7 +299,7 @@ const EVENTS: Record<string, Record<string, {type: string; description: string; 
 // Bump whenever EVENTS, PRODUCTS, channel mixes, base rates, or the
 // reserve_decisions seed payload changes — the seeder uses this to wipe and
 // re-seed instead of returning early.
-const SEED_VERSION = "2026-04-26.v3";
+const SEED_VERSION = "2026-04-26.v4";
 
 export async function seedDatabase(): Promise<void> {
   const existing = await db.select().from(seededTable).limit(1);
@@ -489,7 +489,7 @@ export async function seedDatabase(): Promise<void> {
       action: "INCREASE",
       totalAdjustmentDollars: 13_043_414,
       netSalesImpactDollars: -13_043_414,
-      rationale: "ONCS 340B Chargebacks ran $13.0M over forecast in Jun 2025 driven by 340B covered entity expansion. Booked an additional accrual of $13.0M reducing Q2 net sales by the same amount.",
+      rationale: "Keytruda 340B Chargebacks ran $13.0M over forecast in Jun 2025 driven by 340B covered entity expansion. Booked an additional accrual of $13.0M reducing Q2 net sales by the same amount.",
       status: "APPROVED",
       approvedAt: new Date("2025-07-14T16:30:00Z"),
       approvedBy: "Jane Doe",
@@ -500,7 +500,7 @@ export async function seedDatabase(): Promise<void> {
       action: "INCREASE",
       totalAdjustmentDollars: 7_983_217,
       netSalesImpactDollars: -7_983_217,
-      rationale: "NEUR Medicaid Rebates exceeded forecast by $8.0M in Aug 2025 due to broader state Medicaid utilization. Booked $8.0M increase to Medicaid reserves; net sales lowered by $8.0M for Q3 close.",
+      rationale: "Ocrevus Medicaid Rebates exceeded forecast by $8.0M in Aug 2025 due to broader state Medicaid utilization. Booked $8.0M increase to Medicaid reserves; net sales lowered by $8.0M for Q3 close.",
       status: "APPROVED",
       approvedAt: new Date("2025-10-12T18:15:00Z"),
       approvedBy: "Jane Doe",
