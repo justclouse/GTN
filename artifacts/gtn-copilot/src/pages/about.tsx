@@ -9,14 +9,20 @@ import {
   Sparkles,
   ShieldCheck,
   ArrowRight,
+  Link2,
+  TrendingUp,
+  ClipboardList,
 } from "lucide-react";
 import { Link } from "wouter";
 
-function CategoryRow({ name, desc }: { name: string; desc: string }) {
+function CategoryRow({ name, desc, channels }: { name: string; desc: string; channels: string }) {
   return (
-    <div className="flex items-baseline justify-between border-b border-border/50 last:border-0 py-2">
-      <span className="font-medium text-sm">{name}</span>
-      <span className="text-xs text-muted-foreground text-right max-w-md">{desc}</span>
+    <div className="border-b border-border/50 last:border-0 py-3">
+      <div className="flex items-baseline justify-between gap-4">
+        <span className="font-medium text-sm shrink-0">{name}</span>
+        <span className="text-xs text-muted-foreground text-right">{desc}</span>
+      </div>
+      <div className="mt-1 text-[10px] text-muted-foreground/70 font-mono">Applies to: {channels}</div>
     </div>
   );
 }
@@ -61,9 +67,9 @@ export default function About() {
           <CardTitle>What this tool does</CardTitle>
           <CardDescription>The four screens, end-to-end</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-5">
           <div className="flex items-start gap-4">
-            <div className="bg-muted rounded-md p-2 shrink-0">
+            <div className="bg-muted rounded-md p-2 shrink-0 mt-0.5">
               <LayoutDashboard className="h-4 w-4 text-foreground" />
             </div>
             <div className="flex-1">
@@ -74,16 +80,20 @@ export default function About() {
                 </Link>
               </div>
               <p className="text-sm text-muted-foreground mt-1">
-                Portfolio KPIs (gross sales, total reserves, GTN%, net sales) with MoM and YoY deltas.
-                A 24-month stacked trend of reserve composition. A heatmap showing variance by product
-                and reserve category — <span className="font-medium text-foreground">click any cell</span> to
-                drill into that combination. A live feed of the top alerts on the right.
+                Six portfolio KPIs (gross sales, net sales, total reserves, reserve $ variance,
+                GTN%, net price drift) with period selector (1M / 1Q / 2Q / 3Q / 1Y).
+                A stacked reserve trend chart with 3M / 6M / 1Y / 2Y tabs.
+                A <span className="font-medium text-foreground">Variance Pattern heatmap</span> with
+                quarters running most-recent-first (Q4 2025 → Q1 2024) — each cell is the
+                net variance of all 8 reserve categories across the full quarter.{" "}
+                <span className="font-medium text-foreground">Click any cell</span> to jump to the
+                Alerts Feed filtered to that product + quarter. A live top-alerts feed on the right.
               </p>
             </div>
           </div>
 
           <div className="flex items-start gap-4">
-            <div className="bg-muted rounded-md p-2 shrink-0">
+            <div className="bg-muted rounded-md p-2 shrink-0 mt-0.5">
               <Bell className="h-4 w-4 text-foreground" />
             </div>
             <div className="flex-1">
@@ -94,32 +104,61 @@ export default function About() {
                 </Link>
               </div>
               <p className="text-sm text-muted-foreground mt-1">
-                Filterable list of every material variance the engine has flagged. The threshold is
-                a $1M+ absolute swing AND a 5%+ deviation from forecast. Click any row to open the
-                full Variance Detail with a recommended adjustment.
+                Filterable list of every material variance the engine has flagged — thresholds are
+                $1M+ absolute swing <em>and</em> 5%+ deviation from forecast, severity-tiered to
+                Critical ($10M+) / High ($5M+) / Medium ($1M+). Filter by product, category, severity,
+                or status (New / Under Review / Resolved). Click any row to open the full Variance Detail.
               </p>
             </div>
           </div>
 
           <div className="flex items-start gap-4">
-            <div className="bg-muted rounded-md p-2 shrink-0">
+            <div className="bg-muted rounded-md p-2 shrink-0 mt-0.5">
               <AlertTriangle className="h-4 w-4 text-foreground" />
             </div>
             <div className="flex-1">
               <div className="font-medium text-sm">Variance Detail</div>
               <p className="text-sm text-muted-foreground mt-1">
-                The decision-grade view. Shows a side-by-side <span className="font-medium text-foreground">Estimate vs Actual</span>{" "}
-                comparison of the affected reserve, what the resulting Net Sales is under each scenario,
-                a waterfall attribution to the underlying drivers (volume, price, channel mix, rate, timing),
-                and a clear recommendation: <span className="font-medium text-foreground">increase</span> or{" "}
-                <span className="font-medium text-foreground">release</span> reserves with the dollar
-                impact on net sales. AI narrative is opt-in via a button.
+                The decision-grade view. Side-by-side <span className="font-medium text-foreground">Estimate vs Actual</span>{" "}
+                showing the reserve, the resulting Net Sales, and a waterfall attribution to the
+                five underlying drivers (volume, price, channel mix, rate, timing). The recommendation
+                card shows the exact dollar adjustment to book and its net sales impact.
+              </p>
+              <p className="text-sm text-muted-foreground mt-2">
+                All rates are shown as <span className="font-medium text-foreground">% of Total Gross</span>{" "}
+                with the explicit formula (e.g. <span className="font-mono text-xs">$59.58M ÷ $424.67M = 14.0%</span>),
+                so the denominator is never ambiguous.
+                Below the channel mix table, a <span className="font-medium text-foreground">Reserve → Channel Bridge</span>{" "}
+                computes the effective rate against only the channels where that reserve is actually
+                paid (e.g. Commercial Rebates at 38.6% of Commercial gross, not 17.4% of all-channel gross),
+                so the reserve dollars tie explicitly to the channel breakdown.
+                AI narrative is opt-in via a button — never auto-runs.
               </p>
             </div>
           </div>
 
           <div className="flex items-start gap-4">
-            <div className="bg-muted rounded-md p-2 shrink-0">
+            <div className="bg-muted rounded-md p-2 shrink-0 mt-0.5">
+              <ClipboardList className="h-4 w-4 text-foreground" />
+            </div>
+            <div className="flex-1">
+              <div className="font-medium text-sm flex items-center gap-2">
+                Quarterly Review
+                <Link href="/quarterly-review" className="text-xs text-primary hover:underline inline-flex items-center gap-0.5">
+                  Open <ArrowRight className="h-3 w-3" />
+                </Link>
+              </div>
+              <p className="text-sm text-muted-foreground mt-1">
+                Deep-dive into a closed quarter. Product and category breakdown tables, the top
+                drivers across the quarter, and a curated list of every alert that was raised.
+                Each product-level decision can be approved directly from this view, creating an
+                audit trail for the period close.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-4">
+            <div className="bg-muted rounded-md p-2 shrink-0 mt-0.5">
               <Calculator className="h-4 w-4 text-foreground" />
             </div>
             <div className="flex-1">
@@ -133,10 +172,39 @@ export default function About() {
                 Forward-looking what-if model. Adjust contract & market levers (340B growth, Medicaid
                 utilization, WAC change, commercial rebate rates, copay redemption). Hit{" "}
                 <span className="font-medium text-foreground">Run Simulation</span> to see how each
-                reserve category and net sales would move. AI commentary is opt-in.
+                reserve category and net sales would move across the portfolio. AI commentary is opt-in.
               </p>
             </div>
           </div>
+        </CardContent>
+      </Card>
+
+      {/* How numbers tie */}
+      <Card className="border-amber-500/20 bg-amber-500/5">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+            <Link2 className="h-4 w-4" />
+            How numbers tie across screens
+          </CardTitle>
+          <CardDescription>Why a dashboard cell and an alert can show different dollar amounts</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm text-muted-foreground">
+          <p>
+            The <span className="font-medium text-foreground">dashboard heatmap cell</span> (e.g. Eliquis Q4 2025 = +$12.96M)
+            is the <em>net</em> of all 8 reserve categories across all 3 months in the quarter.
+            Favorable variances in some categories partially offset unfavorable ones in others.
+          </p>
+          <p>
+            An <span className="font-medium text-foreground">individual alert</span> (e.g. Eliquis Oct Commercial Rebates = +$14.18M)
+            is one category, one month — before any offsetting. It will always be ≥ the cell total
+            in absolute terms when other categories are moving in the opposite direction.
+          </p>
+          <p>
+            The <span className="font-medium text-foreground">% of Total Gross</span> on Variance Detail
+            uses the full product gross as denominator. The <span className="font-medium text-foreground">Reserve → Channel Bridge</span>{" "}
+            below the channel table re-computes the same reserve against only the applicable channel(s)
+            — that is the rate your finance team would quote to a payer or auditor.
+          </p>
         </CardContent>
       </Card>
 
@@ -231,17 +299,49 @@ export default function About() {
       <Card>
         <CardHeader>
           <CardTitle>The 8 reserve categories</CardTitle>
-          <CardDescription>What gets accrued each month</CardDescription>
+          <CardDescription>What gets accrued each month — and which channel(s) each applies to</CardDescription>
         </CardHeader>
         <CardContent>
-          <CategoryRow name="Medicaid Rebates" desc="Statutory rebates owed to state Medicaid programs (URA + supplemental)" />
-          <CategoryRow name="340B Chargebacks" desc="Discounts owed back to wholesalers for sales to 340B covered entities" />
-          <CategoryRow name="Commercial Rebates" desc="Negotiated PBM and payer rebates for formulary access" />
-          <CategoryRow name="Medicare Part D" desc="Coverage gap discount + manufacturer discount program obligations" />
-          <CategoryRow name="Copay Cards" desc="Patient-facing copay assistance program redemptions" />
-          <CategoryRow name="Returns" desc="Reserve for product returns from wholesalers and pharmacies" />
-          <CategoryRow name="Wholesaler Fees" desc="Distribution service fees, prompt-pay-only fees to the channel" />
-          <CategoryRow name="Prompt Pay" desc="Cash discounts for early payment by wholesalers" />
+          <CategoryRow
+            name="Commercial Rebates"
+            desc="Negotiated PBM and payer rebates for formulary access"
+            channels="Commercial"
+          />
+          <CategoryRow
+            name="Medicaid Rebates"
+            desc="Statutory rebates owed to state Medicaid programs (URA + supplemental)"
+            channels="Medicaid FFS, Medicaid MCO"
+          />
+          <CategoryRow
+            name="Medicare Part D"
+            desc="Coverage gap discount + manufacturer discount program obligations"
+            channels="Medicare Part D"
+          />
+          <CategoryRow
+            name="340B Chargebacks"
+            desc="Discounts owed back to wholesalers for sales to 340B covered entities"
+            channels="340B"
+          />
+          <CategoryRow
+            name="Copay Cards"
+            desc="Patient-facing copay assistance program redemptions"
+            channels="Commercial"
+          />
+          <CategoryRow
+            name="Returns"
+            desc="Reserve for product returns from wholesalers and pharmacies"
+            channels="All channels"
+          />
+          <CategoryRow
+            name="Wholesaler Fees"
+            desc="Distribution service fees paid to the wholesale channel"
+            channels="Commercial, Medicare Part D, VA/DoD"
+          />
+          <CategoryRow
+            name="Prompt Pay"
+            desc="Cash discounts for early payment by wholesalers"
+            channels="Commercial, Medicare Part D, VA/DoD, Cash"
+          />
         </CardContent>
       </Card>
 
@@ -288,9 +388,9 @@ export default function About() {
         <CardContent className="text-sm text-muted-foreground space-y-2">
           <p>
             All data is <span className="font-medium text-foreground">synthetic</span>: 24 months of
-            history seeded into PostgreSQL on first boot. Product names, WAC prices, and unit
-            volumes are calibrated to match real top-10 biotech comps but no proprietary data is
-            used. Five pre-baked variance events are embedded in the data set so the alert engine
+            history (Jan 2024 – Dec 2025) seeded into PostgreSQL on first boot. Product names, WAC prices,
+            and unit volumes are calibrated to match real top-10 biotech comps but no proprietary data
+            is used. Five pre-baked variance events are embedded in the dataset so the alert engine
             and AI narrative have meaningful material to surface.
           </p>
         </CardContent>
