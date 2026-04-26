@@ -7,7 +7,7 @@ import { formatDollars, formatPercent } from "@/lib/format";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { ArrowRight, CheckCircle2, ClipboardList, Clock, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowRight, CalendarDays, CheckCircle2, ClipboardList, Clock, TrendingDown, TrendingUp } from "lucide-react";
 import { Link } from "wouter";
 import {
   AreaChart,
@@ -21,14 +21,19 @@ import {
 } from "recharts";
 import { cn } from "@/lib/utils";
 
-function KpiCard({ title, value, momDelta, yoyDelta, isPositiveGood = true }: { title: string, value: string, momDelta: number, yoyDelta: number, isPositiveGood?: boolean }) {
+function KpiCard({ title, value, periodLabel, momDelta, yoyDelta, isPositiveGood = true }: { title: string, value: string, periodLabel: string, momDelta: number, yoyDelta: number, isPositiveGood?: boolean }) {
   const isMomGood = isPositiveGood ? momDelta >= 0 : momDelta <= 0;
   const isYoyGood = isPositiveGood ? yoyDelta >= 0 : yoyDelta <= 0;
 
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
+        <div className="space-y-0.5">
+          <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
+          <div className="text-[10px] uppercase tracking-wider font-mono text-muted-foreground/70">
+            TTM · {periodLabel}
+          </div>
+        </div>
       </CardHeader>
       <CardContent>
         <div className="text-2xl font-bold">{value}</div>
@@ -112,6 +117,18 @@ export default function Dashboard() {
 
   const { kpis, trendData } = dashboard;
 
+  // Derive the Trailing Twelve Months window from the trend series (last 12 months
+  // of the dataset). Used so every KPI carries an explicit time horizon.
+  const ttmTrend = trendData.slice(-12);
+  const ttmStartLabel = ttmTrend[0]?.monthLabel ?? "";
+  const ttmEndLabel = ttmTrend[ttmTrend.length - 1]?.monthLabel ?? "";
+  const ttmPeriodShort = ttmStartLabel && ttmEndLabel
+    ? `${ttmStartLabel.replace(" 20", " '")} – ${ttmEndLabel.replace(" 20", " '")}`
+    : "Last 12 months";
+  const ttmPeriodLong = ttmStartLabel && ttmEndLabel
+    ? `${ttmStartLabel} – ${ttmEndLabel}`
+    : "Last 12 months";
+
   // Build product × quarter matrix from the quarterly heatmap data
   const cells = quarterlyHeatmap ?? [];
   const productEntries = Array.from(
@@ -131,33 +148,45 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard
-          title="TTM Gross Sales"
-          value={formatDollars(kpis.totalGrossSalesTTM)}
-          momDelta={kpis.grossSalesMoMDelta}
-          yoyDelta={kpis.grossSalesYoYDelta}
-        />
-        <KpiCard
-          title="Total Reserves"
-          value={formatDollars(kpis.totalReservesTTM)}
-          momDelta={kpis.reservesMoMDelta}
-          yoyDelta={kpis.reservesYoYDelta}
-          isPositiveGood={false}
-        />
-        <KpiCard
-          title="GTN %"
-          value={formatPercent(kpis.gtnPctTTM)}
-          momDelta={kpis.gtnPctMoMDelta}
-          yoyDelta={kpis.gtnPctYoYDelta}
-          isPositiveGood={false}
-        />
-        <KpiCard
-          title="Net Sales"
-          value={formatDollars(kpis.netSalesTTM)}
-          momDelta={kpis.netSalesMoMDelta}
-          yoyDelta={kpis.netSalesYoYDelta}
-        />
+      <div className="space-y-3">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <CalendarDays className="h-3.5 w-3.5" />
+          <span className="font-mono uppercase tracking-wider">Trailing Twelve Months</span>
+          <span className="font-mono text-foreground">{ttmPeriodLong}</span>
+          <span className="text-muted-foreground/60">· deltas vs prior month (MoM) & prior year (YoY)</span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <KpiCard
+            title="Gross Sales"
+            value={formatDollars(kpis.totalGrossSalesTTM)}
+            periodLabel={ttmPeriodShort}
+            momDelta={kpis.grossSalesMoMDelta}
+            yoyDelta={kpis.grossSalesYoYDelta}
+          />
+          <KpiCard
+            title="Total Reserves"
+            value={formatDollars(kpis.totalReservesTTM)}
+            periodLabel={ttmPeriodShort}
+            momDelta={kpis.reservesMoMDelta}
+            yoyDelta={kpis.reservesYoYDelta}
+            isPositiveGood={false}
+          />
+          <KpiCard
+            title="GTN %"
+            value={formatPercent(kpis.gtnPctTTM)}
+            periodLabel={ttmPeriodShort}
+            momDelta={kpis.gtnPctMoMDelta}
+            yoyDelta={kpis.gtnPctYoYDelta}
+            isPositiveGood={false}
+          />
+          <KpiCard
+            title="Net Sales"
+            value={formatDollars(kpis.netSalesTTM)}
+            periodLabel={ttmPeriodShort}
+            momDelta={kpis.netSalesMoMDelta}
+            yoyDelta={kpis.netSalesYoYDelta}
+          />
+        </div>
       </div>
 
       {/* Temporal Variance Heatmap — Products × Quarters (REPLACED snapshot heatmap) */}
