@@ -370,7 +370,7 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
       ? `${topD.label.toLowerCase()} contributed ${formatDollarsSimple(Math.abs(topD.dollars))}`
       : "multiple drivers";
     const productPhrase = topProd
-      ? `largest exposure on ${topProd.productCode} (${formatDollarsSimple(topProd.netVarianceDollars)})`
+      ? `largest exposure on ${topProd.productName} (${formatDollarsSimple(topProd.netVarianceDollars)})`
       : "";
 
     // If the top driver is a reserve rate change, surface *why* the rate moved
@@ -389,7 +389,7 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
         const driftLabel = topRateContribution.rateDriftType
           ? ` (${topRateContribution.rateDriftType.toLowerCase()})`
           : "";
-        rateDriverDetail = ` Rate driver on ${topRateContribution.productCode}${driftLabel}: ${topRateContribution.rateChangeReason}`;
+        rateDriverDetail = ` Rate driver on ${topRateContribution.productName}${driftLabel}: ${topRateContribution.rateChangeReason}`;
       }
     }
 

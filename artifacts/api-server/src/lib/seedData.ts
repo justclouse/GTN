@@ -209,7 +209,7 @@ const EVENTS: Record<string, Record<string, {type: string; description: string; 
   ONCS: {
     "9": {
       type: "Specialty Pharmacy Chargeback Catch-Up",
-      description: "Month 9: Specialty pharmacy 340B chargeback claims for Q1–Q2 2024 batch-resolved in Sep with higher-than-modeled covered-entity attribution. Retro true-up of ~$5M against ONCS 340B reserve.",
+      description: "Month 9: Specialty pharmacy 340B chargeback claims for Q1–Q2 2024 batch-resolved in Sep with higher-than-modeled covered-entity attribution. Retro true-up of ~$5M against Keytruda 340B reserve.",
       rateDriftType: "UTILIZATION",
       rateChangeReason: "Specialty 340B contract pharmacies submitted late chargeback claims for Q1–Q2 2024 that batch-resolved in Sep. Forecast assumed 22.0% effective chargeback rate; resolved attribution lifted the realized rate on the catch-up cohort to 25.9%, generating a one-time retro true-up.",
       // 1.18x on 340B chargebacks → ~$5M variance
@@ -219,7 +219,7 @@ const EVENTS: Record<string, Record<string, {type: string; description: string; 
       type: "340B Covered Entity Expansion",
       description: "Month 18: 340B covered entity expansion drove 18% unit surge in 340B channel. Reserve accrual up ~$12M vs forecast due to higher-than-expected CE participation and contract pharmacy volume growth.",
       rateDriftType: "STATUTORY",
-      rateChangeReason: "HRSA approved 340B eligibility for two new oncology-focused health-system CEs that dispense ONCS. Forecast held the chargeback rate at 22.0%; the new sites bill at deeper sub-ceiling 340B prices, lifting ONCS's effective chargeback rate to 28.6%.",
+      rateChangeReason: "HRSA approved 340B eligibility for two new oncology-focused health-system CEs that dispense Keytruda. Forecast held the chargeback rate at 22.0%; the new sites bill at deeper sub-ceiling 340B prices, lifting Keytruda's effective chargeback rate to 28.6%.",
       // Calibrated: 1.30x on 340B chargebacks → ~$12M variance at Keytruda-scale gross
       multipliers: { "340B_Chargebacks": 1.30, channel_340B: 1.18 }
     },
@@ -227,7 +227,7 @@ const EVENTS: Record<string, Record<string, {type: string; description: string; 
       type: "Medicaid True-Up",
       description: "Month 24: Late-arriving Medicaid claims from months 18–22 resolved positively. $6M favorable true-up as actual utilization came in below conservative accrual assumptions set post-340B surge.",
       rateDriftType: "METHODOLOGY",
-      rateChangeReason: "Forecast held ONCS Medicaid URA at the post-340B-surge conservative rate of 9.0%; state Medicaid utilization on the oncology indication normalized in Q4 and the effective rate settled at 5.9% — favorable true-up against the conservative-bias over-accrual.",
+      rateChangeReason: "Forecast held Keytruda Medicaid URA at the post-340B-surge conservative rate of 9.0%; state Medicaid utilization on the oncology indication normalized in Q4 and the effective rate settled at 5.9% — favorable true-up against the conservative-bias over-accrual.",
       // Favorable: accrued below forecast, ~-$6M
       multipliers: { Medicaid_Rebates: 0.65 }
     }
@@ -235,9 +235,9 @@ const EVENTS: Record<string, Record<string, {type: string; description: string; 
   NEUR: {
     "14": {
       type: "Medicaid Managed-Care Mix Shift",
-      description: "Month 14: Texas Medicaid managed-care expansion shifted ~6% of NEUR commercial volume into the Medicaid MCO channel. Deeper supplemental rebates lifted blended Medicaid rebate rate ~2.4 ppt; ~$3M unfavorable.",
+      description: "Month 14: Texas Medicaid managed-care expansion shifted ~6% of Ocrevus commercial volume into the Medicaid MCO channel. Deeper supplemental rebates lifted blended Medicaid rebate rate ~2.4 ppt; ~$3M unfavorable.",
       rateDriftType: "MIX",
-      rateChangeReason: "Texas Medicaid managed-care expansion (effective 1/1/2025) moved ~6% of NEUR's commercial volume into the Medicaid MCO channel. State supplemental rebates on the MCO book ride deeper than the federal URA floor — NEUR's blended Medicaid rebate rate stepped from 12.0% to 14.4% as the channel mix re-weighted.",
+      rateChangeReason: "Texas Medicaid managed-care expansion (effective 1/1/2025) moved ~6% of Ocrevus's commercial volume into the Medicaid MCO channel. State supplemental rebates on the MCO book ride deeper than the federal URA floor — Ocrevus's blended Medicaid rebate rate stepped from 12.0% to 14.4% as the channel mix re-weighted.",
       // 1.20x on Medicaid rebates → ~$3M variance + small mix shift
       multipliers: { Medicaid_Rebates: 1.20, channel_Medicaid_MCO: 1.30, channel_Commercial: 0.94 }
     },
@@ -245,7 +245,7 @@ const EVENTS: Record<string, Record<string, {type: string; description: string; 
       type: "Label Expansion - Medicaid Surge",
       description: "Month 20: FDA approval of new neurological indication drove 25% Medicaid utilization increase. Higher-acuity patients in Medicaid channel; reserve up ~$8M above forecast. URA recalculation pending.",
       rateDriftType: "STATUTORY",
-      rateChangeReason: "FDA approved NEUR for secondary-progressive MS, triggering a Best Price recalculation under §1927(c)(1) that captured deeper specialty-payer discounts. NEUR's URA stepped from 12.0% to 21.6% with a one-time true-up applied this period.",
+      rateChangeReason: "FDA approved Ocrevus for secondary-progressive MS, triggering a Best Price recalculation under §1927(c)(1) that captured deeper specialty-payer discounts. Ocrevus's URA stepped from 12.0% to 21.6% with a one-time true-up applied this period.",
       // 1.80x on Medicaid rebates → ~$8M variance at Ocrevus-scale gross
       multipliers: { Medicaid_Rebates: 1.80, channel_Medicaid_FFS: 1.25, channel_Medicaid_MCO: 1.25 }
     }
@@ -253,17 +253,17 @@ const EVENTS: Record<string, Record<string, {type: string; description: string; 
   CARD: {
     "11": {
       type: "Part D LIS Retro True-Up",
-      description: "Month 11: CMS released a delayed batch of Q3 2024 Part D Low-Income Subsidy claims, retro-attributing higher-utilization LIS members to plan-year start. ~$10M unfavorable Part D rebate true-up on CARD.",
+      description: "Month 11: CMS released a delayed batch of Q3 2024 Part D Low-Income Subsidy claims, retro-attributing higher-utilization LIS members to plan-year start. ~$10M unfavorable Part D rebate true-up on Eliquis.",
       rateDriftType: "UTILIZATION",
-      rateChangeReason: "Q3 2024 Part D LIS (Low-Income Subsidy) claims processed late by CMS arrived in Nov 2024; the prior-period catch-up retro-attributed higher-utilization LIS members back to plan-year start. CARD's effective Part D rebate rate stepped from a forecast of 6.0% to a realized 7.4% on the resolved cohort.",
+      rateChangeReason: "Q3 2024 Part D LIS (Low-Income Subsidy) claims processed late by CMS arrived in Nov 2024; the prior-period catch-up retro-attributed higher-utilization LIS members back to plan-year start. Eliquis's effective Part D rebate rate stepped from a forecast of 6.0% to a realized 7.4% on the resolved cohort.",
       // 1.23x on Medicare Part D → ~$10M variance at Eliquis-scale gross
       multipliers: { Medicare_Part_D: 1.23 }
     },
     "16": {
       type: "PBM Specialty-Mix Forecast Bias",
-      description: "Month 16: Q1 2025 PBM commercial rebate claims came in higher than the retail-pharmacy-weighted forecast model anticipated. Specialty pharmacy spend on CARD ran ~10% above plan; ~$5M unfavorable rebate true-up.",
+      description: "Month 16: Q1 2025 PBM commercial rebate claims came in higher than the retail-pharmacy-weighted forecast model anticipated. Specialty pharmacy spend on Eliquis ran ~10% above plan; ~$5M unfavorable rebate true-up.",
       rateDriftType: "METHODOLOGY",
-      rateChangeReason: "CARD's commercial rebate forecast model is built on a retail-pharmacy-weighted specialty mix. Q1 2025 actual specialty-pharmacy claims came in ~10% higher than that mix assumption — under-accruing the deeper specialty-tier rebates and lifting CARD's effective commercial rebate rate from 14.0% to 15.4% on a true-up basis.",
+      rateChangeReason: "Eliquis's commercial rebate forecast model is built on a retail-pharmacy-weighted specialty mix. Q1 2025 actual specialty-pharmacy claims came in ~10% higher than that mix assumption — under-accruing the deeper specialty-tier rebates and lifting Eliquis's effective commercial rebate rate from 14.0% to 15.4% on a true-up basis.",
       // 1.10x on commercial rebates → ~$5M variance at Eliquis-scale gross
       multipliers: { Commercial_Rebates: 1.10 }
     },
@@ -271,7 +271,7 @@ const EVENTS: Record<string, Record<string, {type: string; description: string; 
       type: "PBM Contract Renewal",
       description: "Month 22: Commercial rebate rate stepped up from 28% to 34% following PBM contract renewal for preferred formulary tier access. One-time true-up of prior months included. Estimated ~$15M incremental reserve.",
       rateDriftType: "CONTRACT",
-      rateChangeReason: "PBM contract amendment moved CARD from Tier-3 to Tier-2 preferred formulary status effective 1/1. CARD's commercial rebate rate stepped from 14.0% to 17.9% with a retro true-up back to plan-year start.",
+      rateChangeReason: "PBM contract amendment moved Eliquis from Tier-3 to Tier-2 preferred formulary status effective 1/1. Eliquis's commercial rebate rate stepped from 14.0% to 17.9% with a retro true-up back to plan-year start.",
       // 1.28x on commercial rebates → ~$15M variance at Eliquis-scale gross
       multipliers: { Commercial_Rebates: 1.28 }
     }
@@ -279,9 +279,9 @@ const EVENTS: Record<string, Record<string, {type: string; description: string; 
   IMMU: {
     "12": {
       type: "Wholesaler DSA Renegotiation",
-      description: "Month 12: Big-3 wholesaler renegotiated distribution service fees mid-Q4. IMMU's wholesaler fee rate stepped up ~1.6 ppt with retroactive credit notes against Q4 invoices; ~$1.5M unfavorable.",
+      description: "Month 12: Big-3 wholesaler renegotiated distribution service fees mid-Q4. Dupixent's wholesaler fee rate stepped up ~1.6 ppt with retroactive credit notes against Q4 invoices; ~$1.5M unfavorable.",
       rateDriftType: "CONTRACT",
-      rateChangeReason: "Mid-Q4 2024 distribution-service-agreement renegotiation with the Big-3 wholesalers added new fee-for-service line items (cold-chain handling, EDI surcharge). IMMU's wholesaler fee rate stepped from 4.0% to 5.6%, applied retroactively against Q4 invoices via credit notes.",
+      rateChangeReason: "Mid-Q4 2024 distribution-service-agreement renegotiation with the Big-3 wholesalers added new fee-for-service line items (cold-chain handling, EDI surcharge). Dupixent's wholesaler fee rate stepped from 4.0% to 5.6%, applied retroactively against Q4 invoices via credit notes.",
       // 1.40x on wholesaler fees → ~$1.5M variance at Dupixent-scale gross
       multipliers: { Wholesaler_Fees: 1.40 }
     },
@@ -289,7 +289,7 @@ const EVENTS: Record<string, Record<string, {type: string; description: string; 
       type: "Copay Program Redesign",
       description: "Month 23: Copay assistance program raised maximum benefit cap and expanded eligibility. Redemption rate increased ~30%, driving ~$4M unfavorable variance vs forecast. Higher commercial pull-through expected to follow.",
       rateDriftType: "PROGRAM",
-      rateChangeReason: "IMMU copay program redesign raised the per-patient cap from $7K to $13K and removed income gating. Redemption rate on IMMU jumped from 7.0% to 10.9% as commercially-insured patients enrolled at higher rates.",
+      rateChangeReason: "Dupixent copay program redesign raised the per-patient cap from $7K to $13K and removed income gating. Redemption rate on Dupixent jumped from 7.0% to 10.9% as commercially-insured patients enrolled at higher rates.",
       // 1.55x on copay cards → ~$4M variance at Dupixent-scale gross
       multipliers: { Copay_Cards: 1.55 }
     }
@@ -299,7 +299,7 @@ const EVENTS: Record<string, Record<string, {type: string; description: string; 
 // Bump whenever EVENTS, PRODUCTS, channel mixes, base rates, or the
 // reserve_decisions seed payload changes — the seeder uses this to wipe and
 // re-seed instead of returning early.
-const SEED_VERSION = "2026-04-26.v4";
+const SEED_VERSION = "2026-04-26.v5";
 
 export async function seedDatabase(): Promise<void> {
   const existing = await db.select().from(seededTable).limit(1);
