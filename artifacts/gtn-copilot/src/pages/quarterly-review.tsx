@@ -963,33 +963,50 @@ function DrillInSheet({
                 </p>
               ) : (
                 <div className="space-y-2">
-                  {(drill.row.contributions ?? []).map((c) => (
-                    <button
-                      key={`${c.alertId}-${c.dollars}`}
-                      onClick={() => onOpenAlert(c.alertId)}
-                      className="w-full text-left rounded-md border border-border hover:border-primary/40 hover:bg-muted/30 p-3 transition-colors"
-                      data-testid={`drill-driver-alert-${c.alertId}`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="text-sm font-medium">
-                            {c.productCode} · {formatCategory(c.reserveCategory)}
+                  {(drill.row.contributions ?? []).map((c) => {
+                    const isRateDriver = drill.row.label === "Reserve rate change";
+                    const showReason = isRateDriver && !!c.rateChangeReason;
+                    return (
+                      <button
+                        key={`${c.alertId}-${c.dollars}`}
+                        onClick={() => onOpenAlert(c.alertId)}
+                        className="w-full text-left rounded-md border border-border hover:border-primary/40 hover:bg-muted/30 p-3 transition-colors"
+                        data-testid={`drill-driver-alert-${c.alertId}`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-sm font-medium">
+                              {c.productCode} · {formatCategory(c.reserveCategory)}
+                            </div>
+                            <div className="text-[10px] text-muted-foreground font-mono">
+                              {c.monthLabel}
+                            </div>
                           </div>
-                          <div className="text-[10px] text-muted-foreground font-mono">
-                            {c.monthLabel}
+                          <div className="flex items-center gap-2 shrink-0">
+                            <VarianceCell dollars={c.dollars} />
+                            <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
                           </div>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <VarianceCell dollars={c.dollars} />
-                          <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
-                        </div>
-                      </div>
-                    </button>
-                  ))}
+                        {showReason && (
+                          <div
+                            className="mt-2 text-[11px] leading-snug text-foreground/80 border-l-2 border-primary/40 pl-2"
+                            data-testid={`drill-driver-reason-${c.alertId}`}
+                          >
+                            <span className="text-[9px] uppercase tracking-wider text-muted-foreground font-mono mr-1">
+                              Why the rate moved:
+                            </span>
+                            {c.rateChangeReason}
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
               <p className="text-[10px] text-muted-foreground mt-2 italic">
-                Each row is one alert's signed effect on this driver — they sum to the net effect above. Click to open the variance decomposition.
+                {drill.row.label === "Reserve rate change"
+                  ? "Each row shows the signed rate-change impact and the policy or contract change that drove it. Click to open the variance decomposition."
+                  : "Each row is one alert's signed effect on this driver — they sum to the net effect above. Click to open the variance decomposition."}
               </p>
             </div>
           )}

@@ -144,6 +144,7 @@ router.get("/alerts", async (req, res): Promise<void> => {
     ageDays: Math.floor((Date.now() - a.detectedAt.getTime()) / 86400000),
     eventType: a.eventType ?? null,
     eventDescription: a.eventDescription ?? null,
+    rateChangeReason: a.rateChangeReason ?? null,
   }));
 
   res.json(result);
@@ -232,6 +233,7 @@ router.get("/alerts/:id", async (req, res): Promise<void> => {
       ageDays: Math.floor((Date.now() - alert.detectedAt.getTime()) / 86400000),
       eventType: alert.eventType ?? null,
       eventDescription: alert.eventDescription ?? null,
+      rateChangeReason: alert.rateChangeReason ?? null,
     },
     decomposition,
     channelBreakdown,
@@ -273,6 +275,7 @@ router.patch("/alerts/:id/status", async (req, res): Promise<void> => {
     ageDays: Math.floor((Date.now() - updated.detectedAt.getTime()) / 86400000),
     eventType: updated.eventType ?? null,
     eventDescription: updated.eventDescription ?? null,
+    rateChangeReason: updated.rateChangeReason ?? null,
   });
 });
 

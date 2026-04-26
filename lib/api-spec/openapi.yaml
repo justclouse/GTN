@@ -696,6 +696,9 @@ components:
           type: ["string", "null"]
         eventDescription:
           type: ["string", "null"]
+        rateChangeReason:
+          type: ["string", "null"]
+          description: "One-line explanation of the policy or contract-strategy change that drove the reserve rate to deviate from forecast (e.g. PBM tier change, 340B CE expansion, FDA label expansion)."
       required:
         - id
         - productCode
@@ -711,6 +714,7 @@ components:
         - ageDays
         - eventType
         - eventDescription
+        - rateChangeReason
 
     VarianceDecomposition:
       type: object
@@ -819,6 +823,9 @@ components:
           type: string
         dollars:
           type: number
+        rateChangeReason:
+          type: ["string", "null"]
+          description: "Why the reserve rate deviated — surfaced on the Reserve rate change driver drill-in. Null for non-rate-driven alerts."
       required:
         - alertId
         - productCode
@@ -826,6 +833,7 @@ components:
         - reserveCategory
         - monthLabel
         - dollars
+        - rateChangeReason
 
     QuarterDriver:
       type: object
@@ -997,6 +1005,9 @@ components:
           type: number
         severity:
           type: string
+        rateChangeReason:
+          type: ["string", "null"]
+          description: "One-line policy / contract-strategy reason the reserve rate deviated."
       required:
         - id
         - productCode
@@ -1006,6 +1017,7 @@ components:
         - varianceDollars
         - variancePct
         - severity
+        - rateChangeReason
 
     QuarterSummary:
       type: object

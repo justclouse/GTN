@@ -15,4 +15,9 @@ export interface QuarterAlertSummary {
   varianceDollars: number;
   variancePct: number;
   severity: string;
+  /**
+   * One-line policy / contract-strategy reason the reserve rate deviated.
+   * @nullable
+   */
+  rateChangeReason: string | null;
 }

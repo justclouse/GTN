@@ -23,4 +23,9 @@ export interface Alert {
   eventType: string | null;
   /** @nullable */
   eventDescription: string | null;
+  /**
+   * One-line explanation of the policy or contract-strategy change that drove the reserve rate to deviate from forecast (e.g. PBM tier change, 340B CE expansion, FDA label expansion).
+   * @nullable
+   */
+  rateChangeReason: string | null;
 }

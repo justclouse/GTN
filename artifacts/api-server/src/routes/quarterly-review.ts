@@ -129,6 +129,7 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
     reserveCategory: string;
     monthLabel: string;
     dollars: number;
+    rateChangeReason: string | null;
   };
   const driverTotals: Partial<Record<keyof VarianceDecomposition, {
     dollars: number;
@@ -158,6 +159,10 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
         reserveCategory: a.reserveCategory,
         monthLabel: a.monthLabel,
         dollars: v,
+        // Only the rate driver carries the rate-change reason — other drivers
+        // (volume, price, channel mix, timing) shouldn't surface a "why the
+        // rate moved" caption on their contributions.
+        rateChangeReason: k === "rateEffect" ? a.rateChangeReason ?? null : null,
       });
     });
 
@@ -186,9 +191,12 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
   const netSalesImpact = -totalVariance;
 
   // Top drivers — sort by abs dollars, threshold 500K
+  // `key` is the stable machine identifier (matches VarianceDecomposition keys);
+  // `label` is the human-readable copy. Clients should gate behavior on `key`.
   const topDrivers = Object.entries(driverTotals)
     .filter(([, v]) => v && Math.abs(v.dollars) >= 500_000)
     .map(([k, v]) => ({
+      key: k as keyof VarianceDecomposition,
       label: DRIVER_LABELS[k as keyof VarianceDecomposition] ?? k,
       dollars: v!.dollars,
       productCodes: Array.from(v!.products),
@@ -331,6 +339,7 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
     varianceDollars: a.varianceDollars,
     variancePct: a.variancePct,
     severity: a.severity,
+    rateChangeReason: a.rateChangeReason ?? null,
   }));
 
   // Determine current/historical — current quarter = quarter containing the latest month with data

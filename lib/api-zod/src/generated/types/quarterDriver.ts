@@ -11,6 +11,6 @@ export interface QuarterDriver {
   label: string;
   dollars: number;
   productCodes: string[];
-  /** Per-alert contributions that add up to `dollars`. Sorted by abs(dollars) desc. */
+  /** One entry per material alert. Signed dollar contributions sum exactly to `dollars`. Sorted by abs(dollars) desc. */
   contributions: QuarterDriverContribution[];
 }

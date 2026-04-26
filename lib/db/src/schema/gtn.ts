@@ -76,6 +76,7 @@ export const alertsTable = pgTable("alerts", {
   detectedAt: timestamp("detected_at", { withTimezone: true }).notNull().defaultNow(),
   eventType: text("event_type"),
   eventDescription: text("event_description"),
+  rateChangeReason: text("rate_change_reason"),
 });
 
 export const insertAlertSchema = createInsertSchema(alertsTable).omit({ id: true, detectedAt: true });

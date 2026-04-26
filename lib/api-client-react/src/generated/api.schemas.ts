@@ -112,6 +112,11 @@ export interface Alert {
   eventType: string | null;
   /** @nullable */
   eventDescription: string | null;
+  /**
+   * One-line explanation of the policy or contract-strategy change that drove the reserve rate to deviate from forecast (e.g. PBM tier change, 340B CE expansion, FDA label expansion).
+   * @nullable
+   */
+  rateChangeReason: string | null;
 }
 
 export interface DashboardData {
@@ -166,13 +171,18 @@ export interface QuarterDriverContribution {
   reserveCategory: string;
   monthLabel: string;
   dollars: number;
+  /**
+   * Why the reserve rate deviated — surfaced on the Reserve rate change driver drill-in. Null for non-rate-driven alerts.
+   * @nullable
+   */
+  rateChangeReason: string | null;
 }
 
 export interface QuarterDriver {
   label: string;
   dollars: number;
   productCodes: string[];
-  /** Per-alert contributions that add up to `dollars`. Sorted by abs(dollars) desc. */
+  /** One entry per material alert. Signed dollar contributions sum exactly to `dollars`. Sorted by abs(dollars) desc. */
   contributions: QuarterDriverContribution[];
 }
 
@@ -254,6 +264,11 @@ export interface QuarterAlertSummary {
   varianceDollars: number;
   variancePct: number;
   severity: string;
+  /**
+   * One-line policy / contract-strategy reason the reserve rate deviated.
+   * @nullable
+   */
+  rateChangeReason: string | null;
 }
 
 export type QuarterSummaryAction =

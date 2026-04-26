@@ -110,6 +110,7 @@ router.get("/gtn/dashboard", async (req, res): Promise<void> => {
     ageDays: Math.floor((Date.now() - a.detectedAt.getTime()) / 86400000),
     eventType: a.eventType ?? null,
     eventDescription: a.eventDescription ?? null,
+    rateChangeReason: a.rateChangeReason ?? null,
   }));
 
   // Trend data (all 24 months, portfolio-level)

@@ -16,4 +16,9 @@ export interface QuarterDriverContribution {
   reserveCategory: string;
   monthLabel: string;
   dollars: number;
+  /**
+   * Why the reserve rate deviated — surfaced on the Reserve rate change driver drill-in. Null for non-rate-driven alerts.
+   * @nullable
+   */
+  rateChangeReason: string | null;
 }

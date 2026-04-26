@@ -161,6 +161,19 @@ export default function VarianceDetail() {
                 Recommendation
               </CardTitle>
               <CardDescription className="mt-1">{recommendation.rationale}</CardDescription>
+              {alert.rateChangeReason && (
+                <div
+                  className="mt-3 rounded-md border border-primary/30 bg-primary/5 px-3 py-2"
+                  data-testid="alert-rate-change-reason"
+                >
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-mono mb-1">
+                    Why the reserve rate was wrong
+                  </div>
+                  <div className="text-sm leading-snug text-foreground/90">
+                    {alert.rateChangeReason}
+                  </div>
+                </div>
+              )}
             </div>
             <div className={cn(
               "shrink-0 px-4 py-3 rounded-lg border text-right",

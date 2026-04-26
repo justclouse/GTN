@@ -49,6 +49,12 @@ export const GetDashboardResponse = zod.object({
       ageDays: zod.number(),
       eventType: zod.string().nullable(),
       eventDescription: zod.string().nullable(),
+      rateChangeReason: zod
+        .string()
+        .nullable()
+        .describe(
+          "One-line explanation of the policy or contract-strategy change that drove the reserve rate to deviate from forecast (e.g. PBM tier change, 340B CE expansion, FDA label expansion).",
+        ),
     }),
   ),
   heatmap: zod.array(
@@ -216,6 +222,12 @@ export const ListAlertsResponseItem = zod.object({
   ageDays: zod.number(),
   eventType: zod.string().nullable(),
   eventDescription: zod.string().nullable(),
+  rateChangeReason: zod
+    .string()
+    .nullable()
+    .describe(
+      "One-line explanation of the policy or contract-strategy change that drove the reserve rate to deviate from forecast (e.g. PBM tier change, 340B CE expansion, FDA label expansion).",
+    ),
 });
 export const ListAlertsResponse = zod.array(ListAlertsResponseItem);
 
@@ -242,6 +254,12 @@ export const GetAlertResponse = zod.object({
     ageDays: zod.number(),
     eventType: zod.string().nullable(),
     eventDescription: zod.string().nullable(),
+    rateChangeReason: zod
+      .string()
+      .nullable()
+      .describe(
+        "One-line explanation of the policy or contract-strategy change that drove the reserve rate to deviate from forecast (e.g. PBM tier change, 340B CE expansion, FDA label expansion).",
+      ),
   }),
   decomposition: zod.object({
     volumeEffect: zod.number(),
@@ -329,6 +347,12 @@ export const UpdateAlertStatusResponse = zod.object({
   ageDays: zod.number(),
   eventType: zod.string().nullable(),
   eventDescription: zod.string().nullable(),
+  rateChangeReason: zod
+    .string()
+    .nullable()
+    .describe(
+      "One-line explanation of the policy or contract-strategy change that drove the reserve rate to deviate from forecast (e.g. PBM tier change, 340B CE expansion, FDA label expansion).",
+    ),
 });
 
 /**
@@ -385,13 +409,19 @@ export const GetQuarterlyReviewResponse = zod.object({
               reserveCategory: zod.string(),
               monthLabel: zod.string(),
               dollars: zod.number(),
+              rateChangeReason: zod
+                .string()
+                .nullable()
+                .describe(
+                  "Why the reserve rate deviated — surfaced on the Reserve rate change driver drill-in. Null for non-rate-driven alerts.",
+                ),
             })
             .describe(
               "One alert's signed dollar contribution to a top portfolio driver.",
             ),
         )
         .describe(
-          "Per-alert contributions that add up to `dollars`. Sorted by abs(dollars) desc.",
+          "One entry per material alert. Signed dollar contributions sum exactly to `dollars`. Sorted by abs(dollars) desc.",
         ),
     }),
   ),
@@ -464,6 +494,12 @@ export const GetQuarterlyReviewResponse = zod.object({
       varianceDollars: zod.number(),
       variancePct: zod.number(),
       severity: zod.string(),
+      rateChangeReason: zod
+        .string()
+        .nullable()
+        .describe(
+          "One-line policy \/ contract-strategy reason the reserve rate deviated.",
+        ),
     }),
   ),
   status: zod.string(),
@@ -509,13 +545,19 @@ export const ApproveQuarterlyDecisionResponse = zod.object({
               reserveCategory: zod.string(),
               monthLabel: zod.string(),
               dollars: zod.number(),
+              rateChangeReason: zod
+                .string()
+                .nullable()
+                .describe(
+                  "Why the reserve rate deviated — surfaced on the Reserve rate change driver drill-in. Null for non-rate-driven alerts.",
+                ),
             })
             .describe(
               "One alert's signed dollar contribution to a top portfolio driver.",
             ),
         )
         .describe(
-          "Per-alert contributions that add up to `dollars`. Sorted by abs(dollars) desc.",
+          "One entry per material alert. Signed dollar contributions sum exactly to `dollars`. Sorted by abs(dollars) desc.",
         ),
     }),
   ),
@@ -588,6 +630,12 @@ export const ApproveQuarterlyDecisionResponse = zod.object({
       varianceDollars: zod.number(),
       variancePct: zod.number(),
       severity: zod.string(),
+      rateChangeReason: zod
+        .string()
+        .nullable()
+        .describe(
+          "One-line policy \/ contract-strategy reason the reserve rate deviated.",
+        ),
     }),
   ),
   status: zod.string(),
