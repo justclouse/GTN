@@ -372,10 +372,28 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
     const productPhrase = topProd
       ? `largest exposure on ${topProd.productCode} (${formatDollarsSimple(topProd.netVarianceDollars)})`
       : "";
+
+    // If the top driver is a reserve rate change, surface *why* the rate moved
+    // by pulling the largest signed contribution's rateChangeReason. Without
+    // this, the rationale reads "reserve rate change contributed $11.1M" with
+    // no explanation of the underlying cause.
+    let rateDriverDetail = "";
+    if (topD && topD.key === "rateEffect") {
+      const topRateContribution = topD.contributions.find(
+        (c) => c.rateChangeReason && Math.sign(c.dollars) === Math.sign(topD.dollars),
+      ) ?? topD.contributions.find((c) => c.rateChangeReason);
+      if (topRateContribution?.rateChangeReason) {
+        const driftLabel = topRateContribution.rateDriftType
+          ? ` (${topRateContribution.rateDriftType.toLowerCase()})`
+          : "";
+        rateDriverDetail = ` Rate driver on ${topRateContribution.productCode}${driftLabel}: ${topRateContribution.rateChangeReason}`;
+      }
+    }
+
     if (action === "INCREASE") {
-      rationale = `${quarterLabel} actuals exceeded forecast by ${formatDollarsSimple(Math.abs(totalVariance))} across ${alerts.length} material variance${alerts.length > 1 ? "s" : ""} — ${driverPhrase}; ${productPhrase}. Recommend booking ${formatDollarsSimple(Math.abs(totalVariance))} of additional reserves, lowering reported net sales by the same amount.`;
+      rationale = `${quarterLabel} actuals exceeded forecast by ${formatDollarsSimple(Math.abs(totalVariance))} across ${alerts.length} material variance${alerts.length > 1 ? "s" : ""} — ${driverPhrase}; ${productPhrase}. Recommend booking ${formatDollarsSimple(Math.abs(totalVariance))} of additional reserves, lowering reported net sales by the same amount.${rateDriverDetail}`;
     } else if (action === "RELEASE") {
-      rationale = `${quarterLabel} actuals came in ${formatDollarsSimple(Math.abs(totalVariance))} below forecast across ${alerts.length} material variance${alerts.length > 1 ? "s" : ""} — ${driverPhrase}; ${productPhrase}. Recommend releasing ${formatDollarsSimple(Math.abs(totalVariance))} of over-accrued reserves, lifting reported net sales by the same amount.`;
+      rationale = `${quarterLabel} actuals came in ${formatDollarsSimple(Math.abs(totalVariance))} below forecast across ${alerts.length} material variance${alerts.length > 1 ? "s" : ""} — ${driverPhrase}; ${productPhrase}. Recommend releasing ${formatDollarsSimple(Math.abs(totalVariance))} of over-accrued reserves, lifting reported net sales by the same amount.${rateDriverDetail}`;
     } else {
       rationale = `${quarterLabel}: net portfolio variance is essentially zero. No reserve adjustment needed.`;
     }
