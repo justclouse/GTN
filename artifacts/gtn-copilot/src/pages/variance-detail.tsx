@@ -503,28 +503,17 @@ export default function VarianceDetail() {
                     <TableHead className="text-right">Units</TableHead>
                     <TableHead className="text-right">Gross Sales</TableHead>
                     <TableHead className="text-right">Mix %</TableHead>
-                    <TableHead className="text-right">{alert.reserveCategory.replace(/_/g, ' ')}<br/><span className="text-[10px] font-normal text-muted-foreground normal-case">applies to channel?</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {channelBreakdown.map((channel) => {
-                    const applies = channelAppliesToCategory(channel.channel, alert.reserveCategory);
-                    return (
-                      <TableRow key={channel.id}>
-                        <TableCell className="font-medium">{channel.channel.replace('_', ' ')}</TableCell>
-                        <TableCell className="text-right font-mono">{channel.units.toLocaleString()}</TableCell>
-                        <TableCell className="text-right font-mono">{formatDollars(channel.dollars)}</TableCell>
-                        <TableCell className="text-right font-mono">{formatPercent(channel.channelMixPct)}</TableCell>
-                        <TableCell className="text-right">
-                          {applies ? (
-                            <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/30">Yes</Badge>
-                          ) : (
-                            <span className="text-muted-foreground text-xs">—</span>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
+                  {channelBreakdown.map((channel) => (
+                    <TableRow key={channel.id}>
+                      <TableCell className="font-medium">{channel.channel.replace(/_/g, ' ')}</TableCell>
+                      <TableCell className="text-right font-mono">{channel.units.toLocaleString()}</TableCell>
+                      <TableCell className="text-right font-mono">{formatDollars(channel.dollars)}</TableCell>
+                      <TableCell className="text-right font-mono">{formatPercent(channel.channelMixPct)}</TableCell>
+                    </TableRow>
+                  ))}
                 </TableBody>
               </Table>
             </div>
