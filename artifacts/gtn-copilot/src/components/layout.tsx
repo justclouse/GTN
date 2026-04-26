@@ -47,20 +47,32 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         )}
       >
         {/* Logo + toggle */}
-        <div className="h-14 border-b border-border flex items-center px-3 gap-2 shrink-0">
-          <div className="bg-primary/20 p-1.5 rounded-md shrink-0">
-            <Activity className="h-5 w-5 text-primary" />
-          </div>
+        <div
+          className={cn(
+            "h-14 border-b border-border flex items-center shrink-0",
+            collapsed ? "justify-center px-1" : "px-3 gap-2"
+          )}
+        >
           {!collapsed && (
-            <div className="flex-1 min-w-0">
-              <h1 className="font-semibold text-sm tracking-tight text-foreground truncate">GTN Reserves</h1>
-              <p className="text-[10px] text-muted-foreground font-mono uppercase tracking-wider">AI Co-Pilot</p>
-            </div>
+            <>
+              <div className="bg-primary/20 p-1.5 rounded-md shrink-0">
+                <Activity className="h-5 w-5 text-primary" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h1 className="font-semibold text-sm tracking-tight text-foreground truncate">GTN Reserves</h1>
+                <p className="text-[10px] text-muted-foreground font-mono uppercase tracking-wider">AI Co-Pilot</p>
+              </div>
+            </>
           )}
           <button
             onClick={() => setCollapsed((c) => !c)}
-            className="ml-auto p-1.5 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors shrink-0"
+            className={cn(
+              "p-1.5 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors shrink-0",
+              !collapsed && "ml-auto"
+            )}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            data-testid="button-toggle-sidebar"
           >
             {collapsed ? (
               <PanelLeftOpen className="h-4 w-4" />

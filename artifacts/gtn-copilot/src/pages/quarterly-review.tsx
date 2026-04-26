@@ -303,7 +303,7 @@ export default function QuarterlyReview() {
             value={selectedQuarter ?? ""}
             onValueChange={(v) => setSelectedQuarter(v)}
           >
-            <SelectTrigger className="w-44" data-testid="select-quarter">
+            <SelectTrigger className="w-56" data-testid="select-quarter">
               <SelectValue placeholder="Select quarter" />
             </SelectTrigger>
             <SelectContent>
@@ -471,30 +471,33 @@ export default function QuarterlyReview() {
                           key={d.label}
                           type="button"
                           onClick={() => setDrill({ kind: "driver", row: d })}
-                          className="rounded-md border border-border bg-card p-3 flex items-center justify-between gap-2 text-left hover:border-primary/40 hover:bg-muted/30 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                          className="rounded-md border border-border bg-card p-3 flex flex-col gap-1 text-left hover:border-primary/40 hover:bg-muted/30 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                           data-testid={`driver-${d.label}`}
                           aria-label={`View ${contribCount} contributing alerts for ${d.label}`}
                         >
-                          <div className="min-w-0">
-                            <div className="text-xs font-medium truncate">
+                          <div className="flex items-start justify-between gap-2">
+                            <div
+                              className="text-xs font-medium leading-snug break-words min-w-0"
+                              title={d.label}
+                            >
                               {d.label}
                             </div>
-                            <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                            <ArrowRight className="h-3 w-3 text-muted-foreground shrink-0 mt-0.5" />
+                          </div>
+                          <div className="flex items-baseline justify-between gap-2">
+                            <div className="text-[10px] text-muted-foreground font-mono">
                               {contribCount} contribution
                               {contribCount === 1 ? "" : "s"}
                             </div>
-                          </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
                             <div
                               className={cn(
-                                "font-mono text-sm font-semibold",
+                                "font-mono text-sm font-semibold shrink-0",
                                 positive ? "text-destructive" : "text-success"
                               )}
                             >
                               {positive ? "+" : ""}
                               {formatDollars(d.dollars)}
                             </div>
-                            <ArrowRight className="h-3 w-3 text-muted-foreground" />
                           </div>
                         </button>
                       );
