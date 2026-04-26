@@ -324,6 +324,7 @@ export default function QuarterlyReview() {
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                     {review.topDrivers.slice(0, 3).map((d) => {
                       const positive = d.dollars > 0;
+                      const contribCount = d.contributions?.length ?? 0;
                       return (
                         <button
                           key={d.label}
@@ -331,15 +332,15 @@ export default function QuarterlyReview() {
                           onClick={() => setDrill({ kind: "driver", row: d })}
                           className="rounded-md border border-border bg-card p-3 flex items-center justify-between gap-2 text-left hover:border-primary/40 hover:bg-muted/30 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                           data-testid={`driver-${d.label}`}
-                          aria-label={`View ${d.contributions.length} contributing alerts for ${d.label}`}
+                          aria-label={`View ${contribCount} contributing alerts for ${d.label}`}
                         >
                           <div className="min-w-0">
                             <div className="text-xs font-medium truncate">
                               {d.label}
                             </div>
                             <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
-                              {d.contributions.length} contribution
-                              {d.contributions.length === 1 ? "" : "s"}
+                              {contribCount} contribution
+                              {contribCount === 1 ? "" : "s"}
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
@@ -815,8 +816,9 @@ function DrillInSheet({
     relatedAlertIds = r.alertIds;
   } else if (drill?.kind === "driver") {
     const r = drill.row;
+    const contribCount = r.contributions?.length ?? 0;
     title = r.label;
-    description = `${r.contributions.length} contributing alert${r.contributions.length === 1 ? "" : "s"} sum to this driver.`;
+    description = `${contribCount} contributing alert${contribCount === 1 ? "" : "s"} sum to this driver.`;
     extraTags = r.productCodes;
     metricRows = [
       {
@@ -871,7 +873,7 @@ function DrillInSheet({
           </div>
 
           {/* Product drill: month-by-month underlying numbers from reserve_data */}
-          {drill?.kind === "product" && drill.row.monthRows.length > 0 && (
+          {drill?.kind === "product" && (drill.row.monthRows?.length ?? 0) > 0 && (
             <div data-testid="drill-product-month-rows">
               <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-mono mb-2">
                 Month-by-Month
@@ -909,7 +911,7 @@ function DrillInSheet({
           )}
 
           {/* Category drill: per-product underlying numbers from reserve_data */}
-          {drill?.kind === "category" && drill.row.productRows.length > 0 && (
+          {drill?.kind === "category" && (drill.row.productRows?.length ?? 0) > 0 && (
             <div data-testid="drill-category-product-rows">
               <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-mono mb-2">
                 By Product
@@ -953,15 +955,15 @@ function DrillInSheet({
           {drill?.kind === "driver" && (
             <div data-testid="drill-driver-contributions">
               <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-mono mb-2">
-                Contributing Alerts ({drill.row.contributions.length})
+                Contributing Alerts ({drill.row.contributions?.length ?? 0})
               </div>
-              {drill.row.contributions.length === 0 ? (
+              {(drill.row.contributions?.length ?? 0) === 0 ? (
                 <p className="text-xs text-muted-foreground italic">
                   No alerts contributed to this driver.
                 </p>
               ) : (
                 <div className="space-y-2">
-                  {drill.row.contributions.map((c) => (
+                  {(drill.row.contributions ?? []).map((c) => (
                     <button
                       key={`${c.alertId}-${c.dollars}`}
                       onClick={() => onOpenAlert(c.alertId)}
