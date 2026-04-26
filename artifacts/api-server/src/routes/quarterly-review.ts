@@ -3,9 +3,10 @@ import { db } from "@workspace/db";
 import {
   alertsTable,
   monthlyDataTable,
+  reserveDataTable,
   reserveDecisionsTable,
 } from "@workspace/db";
-import { eq, and, gte, lte, inArray } from "drizzle-orm";
+import { eq, and, gte, lte, desc } from "drizzle-orm";
 import { computeDecomposition, type VarianceDecomposition } from "../lib/decomposition";
 
 const router: IRouter = Router();
@@ -52,6 +53,12 @@ const DRIVER_LABELS: Record<keyof VarianceDecomposition, string> = {
   totalVariance: "",
 };
 
+/** Classify a signed dollar variance into INCREASE / RELEASE / NO_CHANGE */
+function classifyAction(varianceDollars: number): string {
+  if (Math.abs(varianceDollars) < 50_000) return "NO_CHANGE";
+  return varianceDollars > 0 ? "INCREASE" : "RELEASE";
+}
+
 /** Pick the dominant driver from a single decomposition */
 function dominantDriverKey(d: VarianceDecomposition): keyof VarianceDecomposition {
   const keys: Array<keyof VarianceDecomposition> = [
@@ -74,11 +81,15 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
   const { startMonth, endMonth } = range;
   const { quarterLabel } = monthToQuarter(startMonth);
 
-  // Pull alerts for this quarter
-  const alerts = await db
+  // Pull alerts for this quarter — sort by absolute variance so largest releases
+  // are surfaced alongside largest accruals.
+  const alertsRaw = await db
     .select()
     .from(alertsTable)
     .where(and(gte(alertsTable.month, startMonth), lte(alertsTable.month, endMonth)));
+  const alerts = [...alertsRaw].sort(
+    (a, b) => Math.abs(b.varianceDollars) - Math.abs(a.varianceDollars),
+  );
 
   // Pull monthly snapshots for the quarter for net-sales math
   const monthly = await db
@@ -86,24 +97,24 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
     .from(monthlyDataTable)
     .where(and(gte(monthlyDataTable.month, startMonth), lte(monthlyDataTable.month, endMonth)));
 
+  // Pull reserve_data rows for the quarter — drives by-product / by-category breakouts
+  const reserveRows = await db
+    .select()
+    .from(reserveDataTable)
+    .where(and(gte(reserveDataTable.month, startMonth), lte(reserveDataTable.month, endMonth)));
+
   const grossSales = monthly.reduce((s, m) => s + m.grossSalesDollars, 0);
-  const totalReservesActual = monthly.reduce((s, m) => s + m.totalReserveDollars, 0);
+  const totalReservesActual = reserveRows.reduce((s, r) => s + r.accruedReserveDollars, 0);
+  const totalReservesForecast = reserveRows.reduce((s, r) => s + r.forecastReserveDollars, 0);
+  const totalVariance = totalReservesActual - totalReservesForecast;
 
   // Compute variance contribution per alert via decomposition for driver attribution
   const driverTotals: Partial<Record<keyof VarianceDecomposition, { dollars: number; products: Set<string> }>> = {};
-  const productMap = new Map<string, {
-    productCode: string;
-    productName: string;
-    netVarianceDollars: number;
-    alertIds: number[];
-    topDriverKey: keyof VarianceDecomposition;
-    topDriverDollars: number;
-  }>();
-
-  let totalVariance = 0;
+  const topDriverByProduct = new Map<string, { key: keyof VarianceDecomposition; dollars: number }>();
+  const alertsByProduct = new Map<string, number[]>();
+  const alertsByCategory = new Map<string, { ids: number[] }>();
 
   for (const a of alerts) {
-    totalVariance += a.varianceDollars;
     const decomp = await computeDecomposition(a.productCode, a.reserveCategory, a.month);
 
     // Aggregate drivers (signed)
@@ -115,35 +126,28 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
       if (Math.abs(v) >= 250_000) driverTotals[k]!.products.add(a.productCode);
     });
 
-    const existing = productMap.get(a.productCode);
     const topKey = dominantDriverKey(decomp);
     const topDollars = decomp[topKey];
-    if (!existing) {
-      productMap.set(a.productCode, {
-        productCode: a.productCode,
-        productName: a.productName,
-        netVarianceDollars: a.varianceDollars,
-        alertIds: [a.id],
-        topDriverKey: topKey,
-        topDriverDollars: topDollars,
-      });
-    } else {
-      existing.netVarianceDollars += a.varianceDollars;
-      existing.alertIds.push(a.id);
-      if (Math.abs(topDollars) > Math.abs(existing.topDriverDollars)) {
-        existing.topDriverKey = topKey;
-        existing.topDriverDollars = topDollars;
-      }
+    const cur = topDriverByProduct.get(a.productCode);
+    if (!cur || Math.abs(topDollars) > Math.abs(cur.dollars)) {
+      topDriverByProduct.set(a.productCode, { key: topKey, dollars: topDollars });
     }
+
+    const pAlerts = alertsByProduct.get(a.productCode) ?? [];
+    pAlerts.push(a.id);
+    alertsByProduct.set(a.productCode, pAlerts);
+
+    const cAlerts = alertsByCategory.get(a.reserveCategory) ?? { ids: [] };
+    cAlerts.ids.push(a.id);
+    alertsByCategory.set(a.reserveCategory, cAlerts);
   }
 
-  const totalReservesForecast = totalReservesActual - totalVariance;
   const netSalesActual = grossSales - totalReservesActual;
   const netSalesForecast = grossSales - totalReservesForecast;
   const gtnPctActual = grossSales > 0 ? (totalReservesActual / grossSales) * 100 : 0;
   const gtnPctForecast = grossSales > 0 ? (totalReservesForecast / grossSales) * 100 : 0;
 
-  const action = totalVariance > 0 ? "INCREASE" : totalVariance < 0 ? "RELEASE" : "NO_ACTION";
+  const action = totalVariance > 0 ? "INCREASE" : totalVariance < 0 ? "RELEASE" : "NO_CHANGE";
   const netSalesImpact = -totalVariance;
 
   // Top drivers — sort by abs dollars, threshold 500K
@@ -157,17 +161,90 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
     .sort((a, b) => Math.abs(b.dollars) - Math.abs(a.dollars))
     .slice(0, 5);
 
-  // Per-product breakdown
-  const productBreakdown = Array.from(productMap.values())
-    .map((p) => ({
-      productCode: p.productCode,
-      productName: p.productName,
-      netVarianceDollars: p.netVarianceDollars,
-      action: p.netVarianceDollars > 0 ? "INCREASE" : p.netVarianceDollars < 0 ? "RELEASE" : "NO_ACTION",
-      alertIds: p.alertIds,
-      topReason: DRIVER_LABELS[p.topDriverKey] ?? "",
-    }))
+  // Per-product breakdown — aggregate from reserve_data so every product in the
+  // quarter shows up (not only those with alerts).
+  const productGross = new Map<string, number>();
+  for (const m of monthly) {
+    productGross.set(m.productCode, (productGross.get(m.productCode) ?? 0) + m.grossSalesDollars);
+  }
+  const productAgg = new Map<string, {
+    productName: string;
+    actual: number;
+    forecast: number;
+    variance: number;
+  }>();
+  // Map productCode → productName from alerts (every product has at least one alert in seed)
+  const productNames = new Map<string, string>();
+  for (const a of alerts) productNames.set(a.productCode, a.productName);
+  for (const r of reserveRows) {
+    const cur = productAgg.get(r.productCode) ?? { productName: productNames.get(r.productCode) ?? r.productCode, actual: 0, forecast: 0, variance: 0 };
+    cur.actual += r.accruedReserveDollars;
+    cur.forecast += r.forecastReserveDollars;
+    cur.variance += r.varianceDollars;
+    productAgg.set(r.productCode, cur);
+  }
+  const productBreakdown = Array.from(productAgg.entries())
+    .map(([productCode, p]) => {
+      const variancePct = p.forecast > 0 ? (p.variance / p.forecast) * 100 : 0;
+      const top = topDriverByProduct.get(productCode);
+      return {
+        productCode,
+        productName: p.productName,
+        netVarianceDollars: p.variance,
+        variancePct,
+        grossSalesDollars: productGross.get(productCode) ?? 0,
+        reservesActualDollars: p.actual,
+        reservesForecastDollars: p.forecast,
+        action: classifyAction(p.variance),
+        alertIds: alertsByProduct.get(productCode) ?? [],
+        topReason: top ? DRIVER_LABELS[top.key] ?? "" : "—",
+      };
+    })
     .sort((a, b) => Math.abs(b.netVarianceDollars) - Math.abs(a.netVarianceDollars));
+
+  // Per-category breakdown — aggregate from reserve_data
+  const categoryAgg = new Map<string, {
+    actual: number;
+    forecast: number;
+    variance: number;
+    products: Set<string>;
+  }>();
+  for (const r of reserveRows) {
+    const cur = categoryAgg.get(r.reserveCategory) ?? { actual: 0, forecast: 0, variance: 0, products: new Set() };
+    cur.actual += r.accruedReserveDollars;
+    cur.forecast += r.forecastReserveDollars;
+    cur.variance += r.varianceDollars;
+    cur.products.add(r.productCode);
+    categoryAgg.set(r.reserveCategory, cur);
+  }
+  const categoryBreakdown = Array.from(categoryAgg.entries())
+    .map(([reserveCategory, c]) => {
+      const variancePct = c.forecast > 0 ? (c.variance / c.forecast) * 100 : 0;
+      const cAlerts = alertsByCategory.get(reserveCategory);
+      return {
+        reserveCategory,
+        netVarianceDollars: c.variance,
+        variancePct,
+        reservesActualDollars: c.actual,
+        reservesForecastDollars: c.forecast,
+        action: classifyAction(c.variance),
+        alertIds: cAlerts?.ids ?? [],
+        productCodes: Array.from(c.products),
+      };
+    })
+    .sort((a, b) => Math.abs(b.netVarianceDollars) - Math.abs(a.netVarianceDollars));
+
+  // Compact alert list for the Material Alerts table
+  const alertsSummary = alerts.map((a) => ({
+    id: a.id,
+    productCode: a.productCode,
+    productName: a.productName,
+    reserveCategory: a.reserveCategory,
+    monthLabel: a.monthLabel,
+    varianceDollars: a.varianceDollars,
+    variancePct: a.variancePct,
+    severity: a.severity,
+  }));
 
   // Determine current/historical — current quarter = quarter containing the latest month with data
   const allMonths = (await db.select({ month: monthlyDataTable.month }).from(monthlyDataTable)).map((m) => m.month);
@@ -225,6 +302,8 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
     rationale,
     topDrivers,
     productBreakdown,
+    categoryBreakdown,
+    alerts: alertsSummary,
     status,
     approvedAt: decision?.approvedAt ? decision.approvedAt.toISOString() : null,
     approvedBy: decision?.approvedBy ?? null,
@@ -259,7 +338,7 @@ router.get("/quarterly-review/quarters", async (_req, res) => {
     if (!range) continue;
     const qAlerts = alerts.filter((a) => a.month >= range.startMonth && a.month <= range.endMonth);
     const totalVariance = qAlerts.reduce((s, a) => s + a.varianceDollars, 0);
-    const action = totalVariance > 0 ? "INCREASE" : totalVariance < 0 ? "RELEASE" : "NO_ACTION";
+    const action = totalVariance > 0 ? "INCREASE" : totalVariance < 0 ? "RELEASE" : "NO_CHANGE";
     const decision = decisions.find((d) => d.quarter === q);
     summaries.push({
       quarter: q,

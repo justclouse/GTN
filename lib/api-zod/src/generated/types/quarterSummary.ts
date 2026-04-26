@@ -5,11 +5,12 @@
  * GTN Reserves AI Co-Pilot API
  * OpenAPI spec version: 0.1.0
  */
+import type { QuarterSummaryAction } from "./quarterSummaryAction";
 
 export interface QuarterSummary {
   quarter: string;
   quarterLabel: string;
-  action: string;
+  action: QuarterSummaryAction;
   totalAdjustmentDollars: number;
   netSalesImpactDollars: number;
   status: string;

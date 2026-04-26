@@ -162,19 +162,72 @@ export interface QuarterDriver {
   productCodes: string[];
 }
 
+export type QuarterProductBreakdownAction =
+  (typeof QuarterProductBreakdownAction)[keyof typeof QuarterProductBreakdownAction];
+
+export const QuarterProductBreakdownAction = {
+  INCREASE: "INCREASE",
+  RELEASE: "RELEASE",
+  NO_CHANGE: "NO_CHANGE",
+} as const;
+
 export interface QuarterProductBreakdown {
   productCode: string;
   productName: string;
   netVarianceDollars: number;
-  action: string;
+  variancePct: number;
+  grossSalesDollars: number;
+  reservesActualDollars: number;
+  reservesForecastDollars: number;
+  action: QuarterProductBreakdownAction;
   alertIds: number[];
   topReason: string;
 }
 
+export type QuarterCategoryBreakdownAction =
+  (typeof QuarterCategoryBreakdownAction)[keyof typeof QuarterCategoryBreakdownAction];
+
+export const QuarterCategoryBreakdownAction = {
+  INCREASE: "INCREASE",
+  RELEASE: "RELEASE",
+  NO_CHANGE: "NO_CHANGE",
+} as const;
+
+export interface QuarterCategoryBreakdown {
+  reserveCategory: string;
+  netVarianceDollars: number;
+  variancePct: number;
+  reservesActualDollars: number;
+  reservesForecastDollars: number;
+  action: QuarterCategoryBreakdownAction;
+  alertIds: number[];
+  productCodes: string[];
+}
+
+export interface QuarterAlertSummary {
+  id: number;
+  productCode: string;
+  productName: string;
+  reserveCategory: string;
+  monthLabel: string;
+  varianceDollars: number;
+  variancePct: number;
+  severity: string;
+}
+
+export type QuarterSummaryAction =
+  (typeof QuarterSummaryAction)[keyof typeof QuarterSummaryAction];
+
+export const QuarterSummaryAction = {
+  INCREASE: "INCREASE",
+  RELEASE: "RELEASE",
+  NO_CHANGE: "NO_CHANGE",
+} as const;
+
 export interface QuarterSummary {
   quarter: string;
   quarterLabel: string;
-  action: string;
+  action: QuarterSummaryAction;
   totalAdjustmentDollars: number;
   netSalesImpactDollars: number;
   status: string;
@@ -184,11 +237,20 @@ export interface QuarterSummary {
   isCurrent: boolean;
 }
 
+export type QuarterlyReviewAction =
+  (typeof QuarterlyReviewAction)[keyof typeof QuarterlyReviewAction];
+
+export const QuarterlyReviewAction = {
+  INCREASE: "INCREASE",
+  RELEASE: "RELEASE",
+  NO_CHANGE: "NO_CHANGE",
+} as const;
+
 export interface QuarterlyReview {
   quarter: string;
   quarterLabel: string;
   isCurrent: boolean;
-  action: string;
+  action: QuarterlyReviewAction;
   totalAdjustmentDollars: number;
   netSalesImpactDollars: number;
   grossSalesDollars: number;
@@ -201,6 +263,8 @@ export interface QuarterlyReview {
   rationale: string;
   topDrivers: QuarterDriver[];
   productBreakdown: QuarterProductBreakdown[];
+  categoryBreakdown: QuarterCategoryBreakdown[];
+  alerts: QuarterAlertSummary[];
   status: string;
   approvedAt?: string | null;
   approvedBy?: string | null;

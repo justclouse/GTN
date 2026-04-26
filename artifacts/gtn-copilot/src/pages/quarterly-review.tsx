@@ -1,13 +1,25 @@
 import { useState, useEffect } from "react";
-import { Link } from "wouter";
+import { useLocation } from "wouter";
 import {
   useListQuarters,
   useGetQuarterlyReview,
   useApproveQuarterlyDecision,
   getListQuartersQueryKey,
+  getGetQuarterlyReviewQueryKey,
+} from "@workspace/api-client-react";
+import type {
+  QuarterProductBreakdown,
+  QuarterCategoryBreakdown,
+  QuarterAlertSummary,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -17,54 +29,113 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { formatDollars, formatPercent } from "@/lib/format";
 import {
-  ArrowUpCircle,
-  ArrowDownCircle,
+  ArrowDown,
+  ArrowRight,
+  ArrowUp,
+  AlertTriangle,
+  CalendarRange,
   CheckCircle2,
-  Clock,
-  TrendingDown,
-  TrendingUp,
-  ExternalLink,
-  ClipboardCheck,
+  ClipboardList,
+  Minus,
+  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-function ActionPill({ action, status }: { action: string; status: string }) {
-  if (status === "APPROVED") {
+// ────────────────────────────────────────────────────────────────────────
+// Helpers
+// ────────────────────────────────────────────────────────────────────────
+
+function formatCategory(name: string): string {
+  return name.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function ActionPill({ action }: { action: string }) {
+  if (action === "INCREASE") {
     return (
-      <Badge className="bg-green-500/15 text-green-600 border-green-500/30 hover:bg-green-500/20">
-        <CheckCircle2 className="h-3 w-3 mr-1" /> Approved
-      </Badge>
+      <span
+        className="inline-flex items-center gap-1 text-destructive font-semibold text-xs"
+        data-testid="action-increase"
+      >
+        <ArrowUp className="h-3 w-3" /> INCREASE
+      </span>
+    );
+  }
+  if (action === "RELEASE") {
+    return (
+      <span
+        className="inline-flex items-center gap-1 text-success font-semibold text-xs"
+        data-testid="action-release"
+      >
+        <ArrowDown className="h-3 w-3" /> RELEASE
+      </span>
     );
   }
   return (
-    <Badge className="bg-amber-500/15 text-amber-600 border-amber-500/30 hover:bg-amber-500/20">
-      <Clock className="h-3 w-3 mr-1" /> Pending Decision
-    </Badge>
+    <span
+      className="inline-flex items-center gap-1 text-muted-foreground font-semibold text-xs"
+      data-testid="action-no-change"
+    >
+      <Minus className="h-3 w-3" /> NO CHANGE
+    </span>
   );
 }
 
-function ActionIcon({ action }: { action: string }) {
-  if (action === "INCREASE")
-    return <ArrowUpCircle className="h-6 w-6 text-rose-500" />;
-  if (action === "RELEASE")
-    return <ArrowDownCircle className="h-6 w-6 text-green-500" />;
-  return <CheckCircle2 className="h-6 w-6 text-muted-foreground" />;
+function VarianceCell({ dollars }: { dollars: number }) {
+  return (
+    <span
+      className={cn(
+        "font-mono",
+        dollars > 0 ? "text-destructive" : dollars < 0 ? "text-success" : ""
+      )}
+    >
+      {dollars > 0 ? "+" : ""}
+      {formatDollars(dollars)}
+    </span>
+  );
 }
 
-function actionLabel(action: string) {
-  if (action === "INCREASE") return "Increase Reserves";
-  if (action === "RELEASE") return "Release Reserves";
-  return "No Action";
+function PctCell({ pct }: { pct: number }) {
+  return (
+    <span className="font-mono text-xs text-muted-foreground">
+      {pct > 0 ? "+" : ""}
+      {formatPercent(pct)}
+    </span>
+  );
 }
+
+// ────────────────────────────────────────────────────────────────────────
+// Page
+// ────────────────────────────────────────────────────────────────────────
+
+type DrillSheet =
+  | { kind: "product"; row: QuarterProductBreakdown }
+  | { kind: "category"; row: QuarterCategoryBreakdown }
+  | null;
 
 export default function QuarterlyReview() {
   const queryClient = useQueryClient();
+  const [, setLocation] = useLocation();
   const { data: quarters, isLoading: quartersLoading, isError: quartersError } = useListQuarters();
   const [selectedQuarter, setSelectedQuarter] = useState<string | null>(null);
+  const [drill, setDrill] = useState<DrillSheet>(null);
 
-  // Default to current quarter once quarters load
   useEffect(() => {
     if (!selectedQuarter && quarters && quarters.length > 0) {
       const current = quarters.find((q) => q.isCurrent);
@@ -72,10 +143,17 @@ export default function QuarterlyReview() {
     }
   }, [quarters, selectedQuarter]);
 
-  const { data: review, isLoading: reviewLoading, isError: reviewError, refetch } = useGetQuarterlyReview(
-    selectedQuarter ?? "",
-    { query: { enabled: !!selectedQuarter } }
-  );
+  const {
+    data: review,
+    isLoading: reviewLoading,
+    isError: reviewError,
+    refetch,
+  } = useGetQuarterlyReview(selectedQuarter ?? "", {
+    query: {
+      enabled: !!selectedQuarter,
+      queryKey: getGetQuarterlyReviewQueryKey(selectedQuarter ?? ""),
+    },
+  });
 
   const approveMutation = useApproveQuarterlyDecision({
     mutation: {
@@ -86,17 +164,12 @@ export default function QuarterlyReview() {
     },
   });
 
-  const handleApprove = () => {
-    if (!selectedQuarter) return;
-    approveMutation.mutate({ quarter: selectedQuarter });
-  };
-
   if (quartersLoading) {
     return <div className="text-sm text-muted-foreground">Loading quarters…</div>;
   }
   if (quartersError) {
     return (
-      <div className="text-sm text-rose-500" data-testid="error-quarters">
+      <div className="text-sm text-destructive" data-testid="error-quarters">
         Unable to load quarterly data. Please refresh the page.
       </div>
     );
@@ -109,351 +182,704 @@ export default function QuarterlyReview() {
     );
   }
 
+  const isIncrease = review?.action === "INCREASE";
+  const isRelease = review?.action === "RELEASE";
+  const isNoAction = review?.action === "NO_ACTION";
+
   return (
     <div className="space-y-6">
-      {/* Header */}
+      {/* Header + quarter selector */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight flex items-center gap-2">
-            <ClipboardCheck className="h-6 w-6 text-primary" />
-            Quarterly Reserve Review
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
-            Portfolio-level summary of gross-to-net reserve variances. Aggregates all material alerts
-            within a quarter into a single net action with rationale, ready for VP Finance sign-off.
+          <div className="flex items-center gap-3 mb-1 flex-wrap">
+            <div className="bg-primary/15 p-2 rounded-md">
+              <ClipboardList className="h-5 w-5 text-primary" />
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight">
+              Quarterly Reserve Review
+            </h1>
+            {review &&
+              (review.isCurrent ? (
+                <Badge
+                  variant="outline"
+                  className="text-[10px] border-primary/40 text-primary"
+                >
+                  CURRENT QUARTER
+                </Badge>
+              ) : (
+                <Badge variant="outline" className="text-[10px]">
+                  HISTORICAL
+                </Badge>
+              ))}
+          </div>
+          <p className="text-sm text-muted-foreground max-w-2xl">
+            Portfolio-level reserve adjustment review for{" "}
+            <span className="font-medium text-foreground">
+              {review?.quarterLabel ?? "—"}
+            </span>
+            . One number, the drivers behind it, and the action.
           </p>
         </div>
-        <Select
-          value={selectedQuarter ?? ""}
-          onValueChange={(v) => setSelectedQuarter(v)}
-        >
-          <SelectTrigger className="w-56" data-testid="select-quarter">
-            <SelectValue placeholder="Select quarter" />
-          </SelectTrigger>
-          <SelectContent>
-            {quarters?.map((q) => (
-              <SelectItem key={q.quarter} value={q.quarter}>
-                <div className="flex items-center gap-2">
-                  <span>{q.quarterLabel}</span>
-                  {q.isCurrent && (
-                    <Badge variant="outline" className="text-[9px] px-1 py-0 h-4">
-                      Current
-                    </Badge>
-                  )}
-                  {q.status === "APPROVED" && (
-                    <CheckCircle2 className="h-3 w-3 text-green-500" />
-                  )}
-                </div>
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="flex items-center gap-2">
+          <CalendarRange className="h-4 w-4 text-muted-foreground" />
+          <Select
+            value={selectedQuarter ?? ""}
+            onValueChange={(v) => setSelectedQuarter(v)}
+          >
+            <SelectTrigger className="w-44" data-testid="select-quarter">
+              <SelectValue placeholder="Select quarter" />
+            </SelectTrigger>
+            <SelectContent>
+              {quarters.map((q) => (
+                <SelectItem key={q.quarter} value={q.quarter}>
+                  <div className="flex items-center gap-2">
+                    <span>{q.quarterLabel}</span>
+                    {q.isCurrent && (
+                      <Badge
+                        variant="outline"
+                        className="text-[9px] px-1 py-0 h-4"
+                      >
+                        Current
+                      </Badge>
+                    )}
+                    {q.status === "APPROVED" && (
+                      <CheckCircle2 className="h-3 w-3 text-success" />
+                    )}
+                  </div>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {reviewError ? (
-        <div className="text-sm text-rose-500" data-testid="error-review">
+        <div className="text-sm text-destructive" data-testid="error-review">
           Unable to load this quarter's review. Please try another quarter or refresh.
         </div>
       ) : reviewLoading || !review ? (
         <div className="text-sm text-muted-foreground">Loading review…</div>
       ) : (
         <>
-          {/* Hero recommendation */}
+          {/* Hero net action card (also includes top driver pills) */}
           <Card
             className={cn(
               "border-2",
-              review.action === "INCREASE" && "border-rose-500/40 bg-rose-500/5",
-              review.action === "RELEASE" && "border-green-500/40 bg-green-500/5",
-              review.action === "NO_ACTION" && "border-border"
+              isIncrease && "border-destructive/40 bg-destructive/5",
+              isRelease && "border-success/40 bg-success/5",
+              isNoAction && "border-border"
             )}
             data-testid="card-hero-decision"
           >
-            <CardContent className="p-6 space-y-4">
-              <div className="flex items-start justify-between gap-4 flex-wrap">
-                <div className="flex items-center gap-3">
-                  <ActionIcon action={review.action} />
-                  <div>
-                    <div className="text-xs uppercase tracking-wider text-muted-foreground font-mono">
-                      {review.quarterLabel} {review.isCurrent ? "— Live Recommendation" : "— Historical Decision"}
-                    </div>
-                    <div className="text-2xl font-semibold mt-0.5">
-                      {actionLabel(review.action)}{" "}
-                      {review.action !== "NO_ACTION" && (
-                        <span
-                          className={cn(
-                            "font-mono",
-                            review.action === "INCREASE" ? "text-rose-500" : "text-green-500"
-                          )}
-                        >
-                          {formatDollars(review.totalAdjustmentDollars)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                <div className="flex flex-col items-end gap-2">
-                  <ActionPill action={review.action} status={review.status} />
-                  {review.status === "APPROVED" && review.approvedAt && (
-                    <div className="text-[10px] text-muted-foreground font-mono">
-                      Approved {new Date(review.approvedAt).toLocaleDateString()} by {review.approvedBy}
-                    </div>
+            <CardHeader>
+              <CardDescription className="text-xs uppercase tracking-wider">
+                Net Quarterly Action — {review.quarterLabel}
+              </CardDescription>
+              <div className="flex items-baseline gap-3 flex-wrap">
+                <CardTitle
+                  className={cn(
+                    "text-4xl font-bold",
+                    isIncrease && "text-destructive",
+                    isRelease && "text-success",
+                    isNoAction && "text-foreground"
                   )}
-                </div>
+                >
+                  {isNoAction
+                    ? "No Adjustment"
+                    : `${isIncrease ? "INCREASE" : "RELEASE"} ${formatDollars(review.totalAdjustmentDollars)}`}
+                </CardTitle>
+                {!isNoAction && (
+                  <span className="text-sm text-muted-foreground">
+                    Net Sales Impact:{" "}
+                    <span
+                      className={cn(
+                        "font-mono font-semibold",
+                        review.netSalesImpactDollars > 0
+                          ? "text-success"
+                          : "text-destructive"
+                      )}
+                    >
+                      {review.netSalesImpactDollars > 0 ? "+" : ""}
+                      {formatDollars(review.netSalesImpactDollars)}
+                    </span>
+                  </span>
+                )}
               </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm leading-relaxed text-foreground/90">
+                {review.rationale}
+              </p>
 
-              <p className="text-sm leading-relaxed text-foreground/90">{review.rationale}</p>
-
-              {/* Net sales impact callout */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-3 border-t border-border/50">
-                <Metric
-                  label="Gross Sales"
-                  value={formatDollars(review.grossSalesDollars)}
-                />
-                <Metric
-                  label="GTN % (Actual)"
-                  value={formatPercent(review.gtnPctActual)}
-                  sub={`Forecast ${formatPercent(review.gtnPctForecast)}`}
-                />
-                <Metric
-                  label="Net Sales (Reported)"
-                  value={formatDollars(review.netSalesActualDollars)}
-                  sub={`vs Forecast ${formatDollars(review.netSalesForecastDollars)}`}
-                />
-                <Metric
-                  label="Net Sales Δ vs Forecast"
-                  value={formatDollars(review.netSalesImpactDollars)}
-                  highlight={
-                    review.netSalesImpactDollars < 0 ? "negative" : review.netSalesImpactDollars > 0 ? "positive" : undefined
-                  }
-                />
-              </div>
-
-              {review.isCurrent && review.status !== "APPROVED" && review.action !== "NO_ACTION" && (
-                <div className="pt-2">
-                  <Button
-                    onClick={handleApprove}
-                    disabled={approveMutation.isPending}
-                    className="bg-primary"
-                    data-testid="button-approve-quarter"
-                  >
-                    {approveMutation.isPending ? "Approving…" : "Approve & Book Adjustment"}
-                  </Button>
+              {review.topDrivers.length > 0 && (
+                <div>
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-2 font-mono">
+                    Top Portfolio Drivers
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                    {review.topDrivers.slice(0, 3).map((d) => {
+                      const positive = d.dollars > 0;
+                      return (
+                        <div
+                          key={d.label}
+                          className="rounded-md border border-border bg-card p-3 flex items-center justify-between gap-2"
+                          data-testid={`driver-${d.label}`}
+                        >
+                          <div className="text-xs font-medium truncate">
+                            {d.label}
+                          </div>
+                          <div
+                            className={cn(
+                              "font-mono text-sm font-semibold shrink-0",
+                              positive ? "text-destructive" : "text-success"
+                            )}
+                          >
+                            {positive ? "+" : ""}
+                            {formatDollars(d.dollars)}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </CardContent>
           </Card>
 
-          {/* Drivers + per-product */}
-          <div className="grid lg:grid-cols-5 gap-6">
-            {/* Drivers */}
-            <Card className="lg:col-span-2" data-testid="card-drivers">
+          {/* 4-up KPI strip */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <Kpi
+              label="Gross Sales"
+              value={formatDollars(review.grossSalesDollars)}
+            />
+            <Kpi
+              label="Reserves (Forecast)"
+              value={formatDollars(review.totalReservesForecastDollars)}
+              sub={`${formatPercent(review.gtnPctForecast)} GTN`}
+            />
+            <Kpi
+              label="Reserves (Actual)"
+              value={formatDollars(review.totalReservesActualDollars)}
+              sub={`${formatPercent(review.gtnPctActual)} GTN`}
+            />
+            <Kpi
+              label="Net Sales (Actual)"
+              value={formatDollars(review.netSalesActualDollars)}
+              sub={`vs forecast ${review.netSalesImpactDollars > 0 ? "+" : ""}${formatDollars(review.netSalesImpactDollars)}`}
+              subTone={review.netSalesImpactDollars >= 0 ? "success" : "destructive"}
+            />
+          </div>
+
+          {/* By Product + By Reserve Category */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card data-testid="card-by-product">
               <CardHeader>
-                <CardTitle className="text-base">Top Drivers (Quarter Roll-Up)</CardTitle>
+                <CardTitle className="text-base">By Product</CardTitle>
+                <CardDescription>
+                  Where the variance is concentrated. Click a row for the breakdown.
+                </CardDescription>
               </CardHeader>
               <CardContent>
-                {review.topDrivers.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">No material drivers above threshold.</p>
+                {review.productBreakdown.length === 0 ? (
+                  <p className="text-xs text-muted-foreground py-4">
+                    No product-level variance for this quarter.
+                  </p>
                 ) : (
-                  <div className="space-y-3">
-                    {review.topDrivers.map((d) => (
-                      <div key={d.label} className="flex items-start justify-between gap-3 text-sm">
-                        <div className="min-w-0 flex-1">
-                          <div className="font-medium">{d.label}</div>
-                          <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
-                            {d.productCodes.join(", ") || "—"}
-                          </div>
-                        </div>
-                        <div
-                          className={cn(
-                            "font-mono text-sm shrink-0 flex items-center gap-1",
-                            d.dollars > 0 ? "text-rose-500" : "text-green-500"
-                          )}
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Product</TableHead>
+                        <TableHead className="text-right">Variance</TableHead>
+                        <TableHead className="text-right">vs Forecast</TableHead>
+                        <TableHead className="text-right">Action</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {review.productBreakdown.map((p) => (
+                        <TableRow
+                          key={p.productCode}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`View ${p.productName} breakdown`}
+                          className="cursor-pointer hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                          onClick={() => setDrill({ kind: "product", row: p })}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setDrill({ kind: "product", row: p });
+                            }
+                          }}
+                          data-testid={`row-product-${p.productCode}`}
                         >
-                          {d.dollars > 0 ? (
-                            <TrendingUp className="h-3 w-3" />
-                          ) : (
-                            <TrendingDown className="h-3 w-3" />
-                          )}
-                          {formatDollars(Math.abs(d.dollars))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                          <TableCell>
+                            <div className="font-mono font-semibold">
+                              {p.productCode}
+                            </div>
+                            <div className="text-[10px] text-muted-foreground">
+                              {p.productName}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <VarianceCell dollars={p.netVarianceDollars} />
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <PctCell pct={p.variancePct} />
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <ActionPill action={p.action} />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
                 )}
               </CardContent>
             </Card>
 
-            {/* Per-product breakdown */}
-            <Card className="lg:col-span-3" data-testid="card-product-breakdown">
+            <Card data-testid="card-by-category">
               <CardHeader>
-                <CardTitle className="text-base">Per-Product Variance Detail</CardTitle>
+                <CardTitle className="text-base">By Reserve Category</CardTitle>
+                <CardDescription>
+                  Which categories drove the swing. Click a row for the breakdown.
+                </CardDescription>
               </CardHeader>
               <CardContent>
-                {review.productBreakdown.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">
-                    No alerts triggered this quarter — actuals tracking forecast.
+                {review.categoryBreakdown.length === 0 ? (
+                  <p className="text-xs text-muted-foreground py-4">
+                    No category-level variance for this quarter.
                   </p>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="text-[10px] uppercase tracking-wider text-muted-foreground border-b border-border">
-                          <th className="text-left font-medium py-2">Product</th>
-                          <th className="text-left font-medium py-2">Top Reason</th>
-                          <th className="text-right font-medium py-2">Net Variance</th>
-                          <th className="text-center font-medium py-2">Action</th>
-                          <th className="text-right font-medium py-2">Alerts</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {review.productBreakdown.map((p) => (
-                          <tr
-                            key={p.productCode}
-                            className="border-b border-border/50 hover:bg-muted/30 transition-colors"
-                            data-testid={`row-product-${p.productCode}`}
-                          >
-                            <td className="py-2.5">
-                              <div className="font-medium">{p.productCode}</div>
-                              <div className="text-[10px] text-muted-foreground">{p.productName}</div>
-                            </td>
-                            <td className="text-xs text-muted-foreground py-2.5">{p.topReason}</td>
-                            <td
-                              className={cn(
-                                "text-right font-mono py-2.5",
-                                p.netVarianceDollars > 0 ? "text-rose-500" : "text-green-500"
-                              )}
-                            >
-                              {formatDollars(p.netVarianceDollars)}
-                            </td>
-                            <td className="text-center py-2.5">
-                              <span
-                                className={cn(
-                                  "text-[10px] font-mono uppercase tracking-wide px-1.5 py-0.5 rounded",
-                                  p.action === "INCREASE" && "bg-rose-500/15 text-rose-500",
-                                  p.action === "RELEASE" && "bg-green-500/15 text-green-500"
-                                )}
-                              >
-                                {p.action}
-                              </span>
-                            </td>
-                            <td className="text-right py-2.5">
-                              <div className="flex justify-end gap-1 flex-wrap">
-                                {p.alertIds.map((id) => (
-                                  <Link key={id} href={`/alerts/${id}`}>
-                                    <span className="text-[10px] font-mono inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-primary/10 text-primary hover:bg-primary/20 cursor-pointer">
-                                      #{id} <ExternalLink className="h-2.5 w-2.5" />
-                                    </span>
-                                  </Link>
-                                ))}
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Category</TableHead>
+                        <TableHead className="text-right">Variance</TableHead>
+                        <TableHead className="text-right">vs Forecast</TableHead>
+                        <TableHead className="text-right">Action</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {review.categoryBreakdown.map((c) => (
+                        <TableRow
+                          key={c.reserveCategory}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`View ${formatCategory(c.reserveCategory)} breakdown`}
+                          className="cursor-pointer hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                          onClick={() => setDrill({ kind: "category", row: c })}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setDrill({ kind: "category", row: c });
+                            }
+                          }}
+                          data-testid={`row-category-${c.reserveCategory}`}
+                        >
+                          <TableCell className="text-sm">
+                            {formatCategory(c.reserveCategory)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <VarianceCell dollars={c.netVarianceDollars} />
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <PctCell pct={c.variancePct} />
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <ActionPill action={c.action} />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
                 )}
               </CardContent>
             </Card>
           </div>
 
-          {/* Decision audit log */}
-          {quarters && quarters.filter((q) => q.status === "APPROVED").length > 0 && (
+          {/* Material alerts */}
+          {review.alerts.length > 0 && (
+            <Card data-testid="card-alerts">
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 text-warning" />
+                  Material Alerts in {review.quarterLabel}
+                </CardTitle>
+                <CardDescription>
+                  Each one rolls up into the net action above. Click to inspect.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Product</TableHead>
+                      <TableHead>Category</TableHead>
+                      <TableHead>Period</TableHead>
+                      <TableHead className="text-right">Variance</TableHead>
+                      <TableHead className="text-right">Severity</TableHead>
+                      <TableHead className="w-12"></TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {review.alerts.map((a) => (
+                      <TableRow
+                        key={a.id}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Open alert ${a.productCode} ${formatCategory(a.reserveCategory)} ${a.monthLabel}`}
+                        className="cursor-pointer hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        onClick={() => setLocation(`/alerts/${a.id}`)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setLocation(`/alerts/${a.id}`);
+                          }
+                        }}
+                        data-testid={`row-alert-${a.id}`}
+                      >
+                        <TableCell className="font-mono font-semibold">
+                          {a.productCode}
+                        </TableCell>
+                        <TableCell className="text-sm">
+                          {formatCategory(a.reserveCategory)}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground font-mono">
+                          {a.monthLabel}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <VarianceCell dollars={a.varianceDollars} />
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <SeverityBadge severity={a.severity} />
+                        </TableCell>
+                        <TableCell>
+                          <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Recommended decision */}
+          <Card data-testid="card-decision">
+            <CardHeader>
+              <div className="flex items-start justify-between gap-4 flex-wrap">
+                <div>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-primary" />
+                    {review.status === "APPROVED"
+                      ? `Decision Booked — ${review.quarterLabel}`
+                      : `Recommended Decision — ${review.quarterLabel}`}
+                  </CardTitle>
+                  <CardDescription>
+                    {review.status === "APPROVED"
+                      ? `Approved ${review.approvedAt ? new Date(review.approvedAt).toLocaleDateString() : ""} by ${review.approvedBy ?? ""}.`
+                      : review.isCurrent
+                        ? "No quarter-close decision recorded yet. Approve the action above when you're ready."
+                        : "No decision logged for this quarter."}
+                  </CardDescription>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled
+                    className="gap-1.5"
+                    data-testid="button-memo-draft"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Generate Memo Draft
+                  </Button>
+                  {review.isCurrent &&
+                    review.status !== "APPROVED" &&
+                    !isNoAction && (
+                      <Button
+                        size="sm"
+                        onClick={() =>
+                          selectedQuarter &&
+                          approveMutation.mutate({ quarter: selectedQuarter })
+                        }
+                        disabled={approveMutation.isPending}
+                        data-testid="button-approve-quarter"
+                      >
+                        {approveMutation.isPending
+                          ? "Approving…"
+                          : "Approve & Book Adjustment"}
+                      </Button>
+                    )}
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {review.status !== "APPROVED" && (
+                <div className="text-sm italic text-muted-foreground py-4 px-4 border border-dashed border-border rounded-md text-center">
+                  {review.isCurrent
+                    ? "Quarter still open. Recommendation above is the engine's proposed action."
+                    : "No decision was logged for this historical quarter."}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Audit log of prior approved decisions */}
+          {quarters.filter((q) => q.status === "APPROVED").length > 0 && (
             <Card data-testid="card-audit-log">
               <CardHeader>
                 <CardTitle className="text-base">Prior Decisions (Audit Log)</CardTitle>
               </CardHeader>
               <CardContent>
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-[10px] uppercase tracking-wider text-muted-foreground border-b border-border">
-                      <th className="text-left font-medium py-2">Quarter</th>
-                      <th className="text-left font-medium py-2">Action</th>
-                      <th className="text-right font-medium py-2">Adjustment</th>
-                      <th className="text-right font-medium py-2">Net Sales Impact</th>
-                      <th className="text-left font-medium py-2 pl-4">Approved</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Quarter</TableHead>
+                      <TableHead>Action</TableHead>
+                      <TableHead className="text-right">Adjustment</TableHead>
+                      <TableHead className="text-right">Net Sales Impact</TableHead>
+                      <TableHead>Approved</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {quarters
                       .filter((q) => q.status === "APPROVED")
                       .map((q) => (
-                        <tr
+                        <TableRow
                           key={q.quarter}
                           className={cn(
-                            "border-b border-border/50 hover:bg-muted/30 cursor-pointer transition-colors",
+                            "cursor-pointer hover:bg-muted/40",
                             q.quarter === selectedQuarter && "bg-primary/5"
                           )}
                           onClick={() => setSelectedQuarter(q.quarter)}
                           data-testid={`row-decision-${q.quarter}`}
                         >
-                          <td className="py-2.5 font-medium">{q.quarterLabel}</td>
-                          <td className="py-2.5">
-                            <span
-                              className={cn(
-                                "text-[10px] font-mono uppercase px-1.5 py-0.5 rounded",
-                                q.action === "INCREASE" && "bg-rose-500/15 text-rose-500",
-                                q.action === "RELEASE" && "bg-green-500/15 text-green-500"
-                              )}
-                            >
-                              {q.action}
-                            </span>
-                          </td>
-                          <td className="py-2.5 text-right font-mono">
+                          <TableCell className="font-medium">{q.quarterLabel}</TableCell>
+                          <TableCell>
+                            <ActionPill action={q.action} />
+                          </TableCell>
+                          <TableCell className="text-right font-mono">
                             {formatDollars(q.totalAdjustmentDollars)}
-                          </td>
-                          <td
-                            className={cn(
-                              "py-2.5 text-right font-mono",
-                              q.netSalesImpactDollars < 0 ? "text-rose-500" : "text-green-500"
-                            )}
-                          >
-                            {formatDollars(q.netSalesImpactDollars)}
-                          </td>
-                          <td className="py-2.5 pl-4 text-xs text-muted-foreground">
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <VarianceCell dollars={q.netSalesImpactDollars} />
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground">
                             {q.approvedAt
                               ? `${new Date(q.approvedAt).toLocaleDateString()} · ${q.approvedBy}`
                               : "—"}
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </CardContent>
             </Card>
           )}
         </>
       )}
+
+      {/* Drill-in sheet */}
+      <DrillInSheet
+        drill={drill}
+        onClose={() => setDrill(null)}
+        alerts={review?.alerts ?? []}
+        onOpenAlert={(id) => {
+          setDrill(null);
+          setLocation(`/alerts/${id}`);
+        }}
+      />
     </div>
   );
 }
 
-function Metric({
+// ────────────────────────────────────────────────────────────────────────
+// Sub-components
+// ────────────────────────────────────────────────────────────────────────
+
+function Kpi({
   label,
   value,
   sub,
-  highlight,
+  subTone,
 }: {
   label: string;
   value: string;
   sub?: string;
-  highlight?: "positive" | "negative";
+  subTone?: "success" | "destructive";
 }) {
   return (
-    <div>
+    <div className="rounded-lg border border-border bg-card p-4">
       <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-mono">
         {label}
       </div>
-      <div
-        className={cn(
-          "text-lg font-mono font-semibold mt-0.5",
-          highlight === "negative" && "text-rose-500",
-          highlight === "positive" && "text-green-500"
-        )}
-      >
-        {value}
-      </div>
-      {sub && <div className="text-[10px] text-muted-foreground mt-0.5 font-mono">{sub}</div>}
+      <div className="text-xl font-mono font-semibold mt-1">{value}</div>
+      {sub && (
+        <div
+          className={cn(
+            "text-[10px] mt-0.5 font-mono",
+            subTone === "success" && "text-success",
+            subTone === "destructive" && "text-destructive",
+            !subTone && "text-muted-foreground"
+          )}
+        >
+          {sub}
+        </div>
+      )}
     </div>
+  );
+}
+
+function SeverityBadge({ severity }: { severity: string }) {
+  const s = severity.toLowerCase();
+  return (
+    <Badge
+      variant="outline"
+      className={cn(
+        "text-[10px] uppercase",
+        s === "critical" && "border-destructive/50 text-destructive",
+        s === "high" && "border-orange-500/50 text-orange-500",
+        s === "medium" && "border-warning/50 text-warning"
+      )}
+    >
+      {severity}
+    </Badge>
+  );
+}
+
+function DrillInSheet({
+  drill,
+  onClose,
+  alerts,
+  onOpenAlert,
+}: {
+  drill: DrillSheet;
+  onClose: () => void;
+  alerts: QuarterAlertSummary[];
+  onOpenAlert: (id: number) => void;
+}) {
+  const open = drill !== null;
+
+  let title = "";
+  let description = "";
+  let metricRows: Array<{ label: string; value: string; tone?: "success" | "destructive" }> = [];
+  let extraTags: string[] = [];
+  let relatedAlertIds: number[] = [];
+
+  if (drill?.kind === "product") {
+    const r = drill.row;
+    title = `${r.productCode} — ${r.productName}`;
+    description = `Top driver: ${r.topReason || "—"}`;
+    metricRows = [
+      { label: "Gross Sales", value: formatDollars(r.grossSalesDollars) },
+      { label: "Reserves (Forecast)", value: formatDollars(r.reservesForecastDollars) },
+      { label: "Reserves (Actual)", value: formatDollars(r.reservesActualDollars) },
+      {
+        label: "Variance",
+        value: `${r.netVarianceDollars > 0 ? "+" : ""}${formatDollars(r.netVarianceDollars)} (${r.variancePct > 0 ? "+" : ""}${formatPercent(r.variancePct)})`,
+        tone: r.netVarianceDollars > 0 ? "destructive" : "success",
+      },
+    ];
+    relatedAlertIds = r.alertIds;
+  } else if (drill?.kind === "category") {
+    const r = drill.row;
+    title = formatCategory(r.reserveCategory);
+    description = `Spans ${r.productCodes.length} product${r.productCodes.length === 1 ? "" : "s"}.`;
+    extraTags = r.productCodes;
+    metricRows = [
+      { label: "Reserves (Forecast)", value: formatDollars(r.reservesForecastDollars) },
+      { label: "Reserves (Actual)", value: formatDollars(r.reservesActualDollars) },
+      {
+        label: "Variance",
+        value: `${r.netVarianceDollars > 0 ? "+" : ""}${formatDollars(r.netVarianceDollars)} (${r.variancePct > 0 ? "+" : ""}${formatPercent(r.variancePct)})`,
+        tone: r.netVarianceDollars > 0 ? "destructive" : "success",
+      },
+    ];
+    relatedAlertIds = r.alertIds;
+  }
+
+  const relatedAlerts = alerts.filter((a) => relatedAlertIds.includes(a.id));
+
+  return (
+    <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
+      <SheetContent className="w-full sm:max-w-md overflow-y-auto" data-testid="sheet-drill-in">
+        <SheetHeader>
+          <SheetTitle>{title}</SheetTitle>
+          <SheetDescription>{description}</SheetDescription>
+        </SheetHeader>
+
+        <div className="px-4 pb-4 space-y-5 mt-4">
+          {extraTags.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {extraTags.map((t) => (
+                <Badge key={t} variant="outline" className="font-mono text-[10px]">
+                  {t}
+                </Badge>
+              ))}
+            </div>
+          )}
+
+          <div className="space-y-2">
+            {metricRows.map((m) => (
+              <div
+                key={m.label}
+                className="flex items-baseline justify-between border-b border-border/40 pb-2"
+              >
+                <span className="text-xs uppercase tracking-wider text-muted-foreground font-mono">
+                  {m.label}
+                </span>
+                <span
+                  className={cn(
+                    "text-sm font-mono font-semibold",
+                    m.tone === "success" && "text-success",
+                    m.tone === "destructive" && "text-destructive"
+                  )}
+                >
+                  {m.value}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div>
+            <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-mono mb-2">
+              Material Alerts ({relatedAlerts.length})
+            </div>
+            {relatedAlerts.length === 0 ? (
+              <p className="text-xs text-muted-foreground italic">
+                No material alerts triggered for this slice.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {relatedAlerts.map((a) => (
+                  <button
+                    key={a.id}
+                    onClick={() => onOpenAlert(a.id)}
+                    className="w-full text-left rounded-md border border-border hover:border-primary/40 hover:bg-muted/30 p-3 transition-colors"
+                    data-testid={`drill-alert-${a.id}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium">
+                          {a.productCode} · {formatCategory(a.reserveCategory)}
+                        </div>
+                        <div className="text-[10px] text-muted-foreground font-mono">
+                          {a.monthLabel}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <VarianceCell dollars={a.varianceDollars} />
+                        <SeverityBadge severity={a.severity} />
+                        <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }

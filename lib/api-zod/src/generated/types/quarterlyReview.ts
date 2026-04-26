@@ -5,14 +5,17 @@
  * GTN Reserves AI Co-Pilot API
  * OpenAPI spec version: 0.1.0
  */
+import type { QuarterAlertSummary } from "./quarterAlertSummary";
+import type { QuarterCategoryBreakdown } from "./quarterCategoryBreakdown";
 import type { QuarterDriver } from "./quarterDriver";
+import type { QuarterlyReviewAction } from "./quarterlyReviewAction";
 import type { QuarterProductBreakdown } from "./quarterProductBreakdown";
 
 export interface QuarterlyReview {
   quarter: string;
   quarterLabel: string;
   isCurrent: boolean;
-  action: string;
+  action: QuarterlyReviewAction;
   totalAdjustmentDollars: number;
   netSalesImpactDollars: number;
   grossSalesDollars: number;
@@ -25,6 +28,8 @@ export interface QuarterlyReview {
   rationale: string;
   topDrivers: QuarterDriver[];
   productBreakdown: QuarterProductBreakdown[];
+  categoryBreakdown: QuarterCategoryBreakdown[];
+  alerts: QuarterAlertSummary[];
   status: string;
   approvedAt?: string | null;
   approvedBy?: string | null;

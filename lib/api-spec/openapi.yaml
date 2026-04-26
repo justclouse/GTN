@@ -828,8 +828,17 @@ components:
           type: string
         netVarianceDollars:
           type: number
+        variancePct:
+          type: number
+        grossSalesDollars:
+          type: number
+        reservesActualDollars:
+          type: number
+        reservesForecastDollars:
+          type: number
         action:
           type: string
+          enum: [INCREASE, RELEASE, NO_CHANGE]
         alertIds:
           type: array
           items:
@@ -840,9 +849,76 @@ components:
         - productCode
         - productName
         - netVarianceDollars
+        - variancePct
+        - grossSalesDollars
+        - reservesActualDollars
+        - reservesForecastDollars
         - action
         - alertIds
         - topReason
+
+    QuarterCategoryBreakdown:
+      type: object
+      properties:
+        reserveCategory:
+          type: string
+        netVarianceDollars:
+          type: number
+        variancePct:
+          type: number
+        reservesActualDollars:
+          type: number
+        reservesForecastDollars:
+          type: number
+        action:
+          type: string
+          enum: [INCREASE, RELEASE, NO_CHANGE]
+        alertIds:
+          type: array
+          items:
+            type: integer
+        productCodes:
+          type: array
+          items:
+            type: string
+      required:
+        - reserveCategory
+        - netVarianceDollars
+        - variancePct
+        - reservesActualDollars
+        - reservesForecastDollars
+        - action
+        - alertIds
+        - productCodes
+
+    QuarterAlertSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+        productCode:
+          type: string
+        productName:
+          type: string
+        reserveCategory:
+          type: string
+        monthLabel:
+          type: string
+        varianceDollars:
+          type: number
+        variancePct:
+          type: number
+        severity:
+          type: string
+      required:
+        - id
+        - productCode
+        - productName
+        - reserveCategory
+        - monthLabel
+        - varianceDollars
+        - variancePct
+        - severity
 
     QuarterSummary:
       type: object
@@ -853,6 +929,7 @@ components:
           type: string
         action:
           type: string
+          enum: [INCREASE, RELEASE, NO_CHANGE]
         totalAdjustmentDollars:
           type: number
         netSalesImpactDollars:
@@ -890,6 +967,7 @@ components:
           type: boolean
         action:
           type: string
+          enum: [INCREASE, RELEASE, NO_CHANGE]
         totalAdjustmentDollars:
           type: number
         netSalesImpactDollars:
@@ -918,6 +996,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/QuarterProductBreakdown"
+        categoryBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuarterCategoryBreakdown"
+        alerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuarterAlertSummary"
         status:
           type: string
         approvedAt:
@@ -945,6 +1031,8 @@ components:
         - rationale
         - topDrivers
         - productBreakdown
+        - categoryBreakdown
+        - alerts
         - status
         - alertCount
 

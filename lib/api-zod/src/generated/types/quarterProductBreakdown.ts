@@ -5,12 +5,17 @@
  * GTN Reserves AI Co-Pilot API
  * OpenAPI spec version: 0.1.0
  */
+import type { QuarterProductBreakdownAction } from "./quarterProductBreakdownAction";
 
 export interface QuarterProductBreakdown {
   productCode: string;
   productName: string;
   netVarianceDollars: number;
-  action: string;
+  variancePct: number;
+  grossSalesDollars: number;
+  reservesActualDollars: number;
+  reservesForecastDollars: number;
+  action: QuarterProductBreakdownAction;
   alertIds: number[];
   topReason: string;
 }
