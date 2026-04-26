@@ -44,6 +44,19 @@ function formatDollarsSimple(value: number): string {
   return `$${value.toFixed(0)}`;
 }
 
+const MONTH_NAMES = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+/** Month index (1 = Jan 2024) → "Mon YYYY" */
+function monthIndexToLabel(month: number): string {
+  const yearOffset = Math.floor((month - 1) / 12);
+  const year = 2024 + yearOffset;
+  const monthInYear = (month - 1) % 12;
+  return `${MONTH_NAMES[monthInYear]} ${year}`;
+}
+
 const DRIVER_LABELS: Record<keyof VarianceDecomposition, string> = {
   volumeEffect: "Volume change (units)",
   priceEffect: "Price change (WAC)",
@@ -109,7 +122,19 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
   const totalVariance = totalReservesActual - totalReservesForecast;
 
   // Compute variance contribution per alert via decomposition for driver attribution
-  const driverTotals: Partial<Record<keyof VarianceDecomposition, { dollars: number; products: Set<string> }>> = {};
+  type DriverContribution = {
+    alertId: number;
+    productCode: string;
+    productName: string;
+    reserveCategory: string;
+    monthLabel: string;
+    dollars: number;
+  };
+  const driverTotals: Partial<Record<keyof VarianceDecomposition, {
+    dollars: number;
+    products: Set<string>;
+    contributions: DriverContribution[];
+  }>> = {};
   const topDriverByProduct = new Map<string, { key: keyof VarianceDecomposition; dollars: number }>();
   const alertsByProduct = new Map<string, number[]>();
   const alertsByCategory = new Map<string, { ids: number[] }>();
@@ -117,13 +142,23 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
   for (const a of alerts) {
     const decomp = await computeDecomposition(a.productCode, a.reserveCategory, a.month);
 
-    // Aggregate drivers (signed)
+    // Aggregate drivers (signed) + record per-alert contribution so users can drill down.
+    // Every alert contributes to every driver — keep them all so contributions[] exactly
+    // reconciles to driver.dollars (the central traceability promise).
     (Object.keys(DRIVER_LABELS) as Array<keyof VarianceDecomposition>).forEach((k) => {
       if (k === "totalVariance") return;
       const v = decomp[k];
-      if (!driverTotals[k]) driverTotals[k] = { dollars: 0, products: new Set() };
+      if (!driverTotals[k]) driverTotals[k] = { dollars: 0, products: new Set(), contributions: [] };
       driverTotals[k]!.dollars += v;
       if (Math.abs(v) >= 250_000) driverTotals[k]!.products.add(a.productCode);
+      driverTotals[k]!.contributions.push({
+        alertId: a.id,
+        productCode: a.productCode,
+        productName: a.productName,
+        reserveCategory: a.reserveCategory,
+        monthLabel: a.monthLabel,
+        dollars: v,
+      });
     });
 
     const topKey = dominantDriverKey(decomp);
@@ -157,6 +192,9 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
       label: DRIVER_LABELS[k as keyof VarianceDecomposition] ?? k,
       dollars: v!.dollars,
       productCodes: Array.from(v!.products),
+      contributions: v!.contributions
+        .slice()
+        .sort((a, b) => Math.abs(b.dollars) - Math.abs(a.dollars)),
     }))
     .sort((a, b) => Math.abs(b.dollars) - Math.abs(a.dollars))
     .slice(0, 5);
@@ -164,8 +202,11 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
   // Per-product breakdown — aggregate from reserve_data so every product in the
   // quarter shows up (not only those with alerts).
   const productGross = new Map<string, number>();
+  // (productCode, month) → grossSales for the month-by-month drill-down
+  const productMonthGross = new Map<string, number>();
   for (const m of monthly) {
     productGross.set(m.productCode, (productGross.get(m.productCode) ?? 0) + m.grossSalesDollars);
+    productMonthGross.set(`${m.productCode}|${m.month}`, m.grossSalesDollars);
   }
   const productAgg = new Map<string, {
     productName: string;
@@ -176,17 +217,40 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
   // Map productCode → productName from alerts (every product has at least one alert in seed)
   const productNames = new Map<string, string>();
   for (const a of alerts) productNames.set(a.productCode, a.productName);
+  // (productCode, month) → aggregated reserve metrics across all categories
+  const productMonthAgg = new Map<string, { actual: number; forecast: number; variance: number }>();
   for (const r of reserveRows) {
     const cur = productAgg.get(r.productCode) ?? { productName: productNames.get(r.productCode) ?? r.productCode, actual: 0, forecast: 0, variance: 0 };
     cur.actual += r.accruedReserveDollars;
     cur.forecast += r.forecastReserveDollars;
     cur.variance += r.varianceDollars;
     productAgg.set(r.productCode, cur);
+
+    const pmKey = `${r.productCode}|${r.month}`;
+    const pm = productMonthAgg.get(pmKey) ?? { actual: 0, forecast: 0, variance: 0 };
+    pm.actual += r.accruedReserveDollars;
+    pm.forecast += r.forecastReserveDollars;
+    pm.variance += r.varianceDollars;
+    productMonthAgg.set(pmKey, pm);
   }
   const productBreakdown = Array.from(productAgg.entries())
     .map(([productCode, p]) => {
       const variancePct = p.forecast > 0 ? (p.variance / p.forecast) * 100 : 0;
       const top = topDriverByProduct.get(productCode);
+      // Build month-by-month rows for traceability
+      const monthRows = [];
+      for (let m = startMonth; m <= endMonth; m++) {
+        const pm = productMonthAgg.get(`${productCode}|${m}`);
+        if (!pm) continue;
+        monthRows.push({
+          month: m,
+          monthLabel: monthIndexToLabel(m),
+          grossSalesDollars: productMonthGross.get(`${productCode}|${m}`) ?? 0,
+          reservesActualDollars: pm.actual,
+          reservesForecastDollars: pm.forecast,
+          varianceDollars: pm.variance,
+        });
+      }
       return {
         productCode,
         productName: p.productName,
@@ -198,6 +262,7 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
         action: classifyAction(p.variance),
         alertIds: alertsByProduct.get(productCode) ?? [],
         topReason: top ? DRIVER_LABELS[top.key] ?? "" : "—",
+        monthRows,
       };
     })
     .sort((a, b) => Math.abs(b.netVarianceDollars) - Math.abs(a.netVarianceDollars));
@@ -209,6 +274,8 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
     variance: number;
     products: Set<string>;
   }>();
+  // (category, productCode) → per-product totals for the category drill-down
+  const categoryProductAgg = new Map<string, { actual: number; forecast: number; variance: number }>();
   for (const r of reserveRows) {
     const cur = categoryAgg.get(r.reserveCategory) ?? { actual: 0, forecast: 0, variance: 0, products: new Set() };
     cur.actual += r.accruedReserveDollars;
@@ -216,11 +283,30 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
     cur.variance += r.varianceDollars;
     cur.products.add(r.productCode);
     categoryAgg.set(r.reserveCategory, cur);
+
+    const cpKey = `${r.reserveCategory}|${r.productCode}`;
+    const cp = categoryProductAgg.get(cpKey) ?? { actual: 0, forecast: 0, variance: 0 };
+    cp.actual += r.accruedReserveDollars;
+    cp.forecast += r.forecastReserveDollars;
+    cp.variance += r.varianceDollars;
+    categoryProductAgg.set(cpKey, cp);
   }
   const categoryBreakdown = Array.from(categoryAgg.entries())
     .map(([reserveCategory, c]) => {
       const variancePct = c.forecast > 0 ? (c.variance / c.forecast) * 100 : 0;
       const cAlerts = alertsByCategory.get(reserveCategory);
+      const productRows = Array.from(c.products)
+        .map((productCode) => {
+          const cp = categoryProductAgg.get(`${reserveCategory}|${productCode}`)!;
+          return {
+            productCode,
+            productName: productNames.get(productCode) ?? productCode,
+            reservesActualDollars: cp.actual,
+            reservesForecastDollars: cp.forecast,
+            varianceDollars: cp.variance,
+          };
+        })
+        .sort((a, b) => Math.abs(b.varianceDollars) - Math.abs(a.varianceDollars));
       return {
         reserveCategory,
         netVarianceDollars: c.variance,
@@ -230,6 +316,7 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
         action: classifyAction(c.variance),
         alertIds: cAlerts?.ids ?? [],
         productCodes: Array.from(c.products),
+        productRows,
       };
     })
     .sort((a, b) => Math.abs(b.netVarianceDollars) - Math.abs(a.netVarianceDollars));

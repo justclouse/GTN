@@ -156,10 +156,36 @@ export interface Recommendation {
   rationale: string;
 }
 
+/**
+ * One alert's signed dollar contribution to a top portfolio driver.
+ */
+export interface QuarterDriverContribution {
+  alertId: number;
+  productCode: string;
+  productName: string;
+  reserveCategory: string;
+  monthLabel: string;
+  dollars: number;
+}
+
 export interface QuarterDriver {
   label: string;
   dollars: number;
   productCodes: string[];
+  /** Per-alert contributions that add up to `dollars`. Sorted by abs(dollars) desc. */
+  contributions: QuarterDriverContribution[];
+}
+
+/**
+ * Underlying monthly numbers for a product within a quarter.
+ */
+export interface QuarterProductMonthRow {
+  month: number;
+  monthLabel: string;
+  grossSalesDollars: number;
+  reservesActualDollars: number;
+  reservesForecastDollars: number;
+  varianceDollars: number;
 }
 
 export type QuarterProductBreakdownAction =
@@ -182,6 +208,19 @@ export interface QuarterProductBreakdown {
   action: QuarterProductBreakdownAction;
   alertIds: number[];
   topReason: string;
+  /** Month-by-month breakout from `reserve_data` so users can trace the rollup. */
+  monthRows: QuarterProductMonthRow[];
+}
+
+/**
+ * Per-product contribution to a category's quarterly variance.
+ */
+export interface QuarterCategoryProductRow {
+  productCode: string;
+  productName: string;
+  reservesActualDollars: number;
+  reservesForecastDollars: number;
+  varianceDollars: number;
 }
 
 export type QuarterCategoryBreakdownAction =
@@ -202,6 +241,8 @@ export interface QuarterCategoryBreakdown {
   action: QuarterCategoryBreakdownAction;
   alertIds: number[];
   productCodes: string[];
+  /** Per-product breakout that sums to the category total. */
+  productRows: QuarterCategoryProductRow[];
 }
 
 export interface QuarterAlertSummary {

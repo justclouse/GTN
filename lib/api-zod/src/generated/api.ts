@@ -375,6 +375,24 @@ export const GetQuarterlyReviewResponse = zod.object({
       label: zod.string(),
       dollars: zod.number(),
       productCodes: zod.array(zod.string()),
+      contributions: zod
+        .array(
+          zod
+            .object({
+              alertId: zod.number(),
+              productCode: zod.string(),
+              productName: zod.string(),
+              reserveCategory: zod.string(),
+              monthLabel: zod.string(),
+              dollars: zod.number(),
+            })
+            .describe(
+              "One alert's signed dollar contribution to a top portfolio driver.",
+            ),
+        )
+        .describe(
+          "Per-alert contributions that add up to `dollars`. Sorted by abs(dollars) desc.",
+        ),
     }),
   ),
   productBreakdown: zod.array(
@@ -389,6 +407,24 @@ export const GetQuarterlyReviewResponse = zod.object({
       action: zod.enum(["INCREASE", "RELEASE", "NO_CHANGE"]),
       alertIds: zod.array(zod.number()),
       topReason: zod.string(),
+      monthRows: zod
+        .array(
+          zod
+            .object({
+              month: zod.number(),
+              monthLabel: zod.string(),
+              grossSalesDollars: zod.number(),
+              reservesActualDollars: zod.number(),
+              reservesForecastDollars: zod.number(),
+              varianceDollars: zod.number(),
+            })
+            .describe(
+              "Underlying monthly numbers for a product within a quarter.",
+            ),
+        )
+        .describe(
+          "Month-by-month breakout from `reserve_data` so users can trace the rollup.",
+        ),
     }),
   ),
   categoryBreakdown: zod.array(
@@ -401,6 +437,21 @@ export const GetQuarterlyReviewResponse = zod.object({
       action: zod.enum(["INCREASE", "RELEASE", "NO_CHANGE"]),
       alertIds: zod.array(zod.number()),
       productCodes: zod.array(zod.string()),
+      productRows: zod
+        .array(
+          zod
+            .object({
+              productCode: zod.string(),
+              productName: zod.string(),
+              reservesActualDollars: zod.number(),
+              reservesForecastDollars: zod.number(),
+              varianceDollars: zod.number(),
+            })
+            .describe(
+              "Per-product contribution to a category's quarterly variance.",
+            ),
+        )
+        .describe("Per-product breakout that sums to the category total."),
     }),
   ),
   alerts: zod.array(
@@ -448,6 +499,24 @@ export const ApproveQuarterlyDecisionResponse = zod.object({
       label: zod.string(),
       dollars: zod.number(),
       productCodes: zod.array(zod.string()),
+      contributions: zod
+        .array(
+          zod
+            .object({
+              alertId: zod.number(),
+              productCode: zod.string(),
+              productName: zod.string(),
+              reserveCategory: zod.string(),
+              monthLabel: zod.string(),
+              dollars: zod.number(),
+            })
+            .describe(
+              "One alert's signed dollar contribution to a top portfolio driver.",
+            ),
+        )
+        .describe(
+          "Per-alert contributions that add up to `dollars`. Sorted by abs(dollars) desc.",
+        ),
     }),
   ),
   productBreakdown: zod.array(
@@ -462,6 +531,24 @@ export const ApproveQuarterlyDecisionResponse = zod.object({
       action: zod.enum(["INCREASE", "RELEASE", "NO_CHANGE"]),
       alertIds: zod.array(zod.number()),
       topReason: zod.string(),
+      monthRows: zod
+        .array(
+          zod
+            .object({
+              month: zod.number(),
+              monthLabel: zod.string(),
+              grossSalesDollars: zod.number(),
+              reservesActualDollars: zod.number(),
+              reservesForecastDollars: zod.number(),
+              varianceDollars: zod.number(),
+            })
+            .describe(
+              "Underlying monthly numbers for a product within a quarter.",
+            ),
+        )
+        .describe(
+          "Month-by-month breakout from `reserve_data` so users can trace the rollup.",
+        ),
     }),
   ),
   categoryBreakdown: zod.array(
@@ -474,6 +561,21 @@ export const ApproveQuarterlyDecisionResponse = zod.object({
       action: zod.enum(["INCREASE", "RELEASE", "NO_CHANGE"]),
       alertIds: zod.array(zod.number()),
       productCodes: zod.array(zod.string()),
+      productRows: zod
+        .array(
+          zod
+            .object({
+              productCode: zod.string(),
+              productName: zod.string(),
+              reservesActualDollars: zod.number(),
+              reservesForecastDollars: zod.number(),
+              varianceDollars: zod.number(),
+            })
+            .describe(
+              "Per-product contribution to a category's quarterly variance.",
+            ),
+        )
+        .describe("Per-product breakout that sums to the category total."),
     }),
   ),
   alerts: zod.array(

@@ -803,6 +803,30 @@ components:
         - topDrivers
         - rationale
 
+    QuarterDriverContribution:
+      type: object
+      description: One alert's signed dollar contribution to a top portfolio driver.
+      properties:
+        alertId:
+          type: integer
+        productCode:
+          type: string
+        productName:
+          type: string
+        reserveCategory:
+          type: string
+        monthLabel:
+          type: string
+        dollars:
+          type: number
+      required:
+        - alertId
+        - productCode
+        - productName
+        - reserveCategory
+        - monthLabel
+        - dollars
+
     QuarterDriver:
       type: object
       properties:
@@ -814,10 +838,40 @@ components:
           type: array
           items:
             type: string
+        contributions:
+          type: array
+          description: One entry per material alert. Signed dollar contributions sum exactly to `dollars`. Sorted by abs(dollars) desc.
+          items:
+            $ref: "#/components/schemas/QuarterDriverContribution"
       required:
         - label
         - dollars
         - productCodes
+        - contributions
+
+    QuarterProductMonthRow:
+      type: object
+      description: Underlying monthly numbers for a product within a quarter.
+      properties:
+        month:
+          type: integer
+        monthLabel:
+          type: string
+        grossSalesDollars:
+          type: number
+        reservesActualDollars:
+          type: number
+        reservesForecastDollars:
+          type: number
+        varianceDollars:
+          type: number
+      required:
+        - month
+        - monthLabel
+        - grossSalesDollars
+        - reservesActualDollars
+        - reservesForecastDollars
+        - varianceDollars
 
     QuarterProductBreakdown:
       type: object
@@ -845,6 +899,11 @@ components:
             type: integer
         topReason:
           type: string
+        monthRows:
+          type: array
+          description: Month-by-month breakout from `reserve_data` so users can trace the rollup.
+          items:
+            $ref: "#/components/schemas/QuarterProductMonthRow"
       required:
         - productCode
         - productName
@@ -856,6 +915,28 @@ components:
         - action
         - alertIds
         - topReason
+        - monthRows
+
+    QuarterCategoryProductRow:
+      type: object
+      description: Per-product contribution to a category's quarterly variance.
+      properties:
+        productCode:
+          type: string
+        productName:
+          type: string
+        reservesActualDollars:
+          type: number
+        reservesForecastDollars:
+          type: number
+        varianceDollars:
+          type: number
+      required:
+        - productCode
+        - productName
+        - reservesActualDollars
+        - reservesForecastDollars
+        - varianceDollars
 
     QuarterCategoryBreakdown:
       type: object
@@ -881,6 +962,11 @@ components:
           type: array
           items:
             type: string
+        productRows:
+          type: array
+          description: Per-product breakout that sums to the category total.
+          items:
+            $ref: "#/components/schemas/QuarterCategoryProductRow"
       required:
         - reserveCategory
         - netVarianceDollars
@@ -890,6 +976,7 @@ components:
         - action
         - alertIds
         - productCodes
+        - productRows
 
     QuarterAlertSummary:
       type: object

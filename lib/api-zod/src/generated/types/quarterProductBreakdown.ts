@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { QuarterProductBreakdownAction } from "./quarterProductBreakdownAction";
+import type { QuarterProductMonthRow } from "./quarterProductMonthRow";
 
 export interface QuarterProductBreakdown {
   productCode: string;
@@ -18,4 +19,6 @@ export interface QuarterProductBreakdown {
   action: QuarterProductBreakdownAction;
   alertIds: number[];
   topReason: string;
+  /** Month-by-month breakout from `reserve_data` so users can trace the rollup. */
+  monthRows: QuarterProductMonthRow[];
 }

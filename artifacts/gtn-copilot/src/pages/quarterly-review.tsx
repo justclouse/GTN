@@ -11,6 +11,7 @@ import type {
   QuarterProductBreakdown,
   QuarterCategoryBreakdown,
   QuarterAlertSummary,
+  QuarterDriver,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -127,6 +128,7 @@ function PctCell({ pct }: { pct: number }) {
 type DrillSheet =
   | { kind: "product"; row: QuarterProductBreakdown }
   | { kind: "category"; row: QuarterCategoryBreakdown }
+  | { kind: "driver"; row: QuarterDriver }
   | null;
 
 export default function QuarterlyReview() {
@@ -315,29 +317,44 @@ export default function QuarterlyReview() {
                 <div>
                   <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-2 font-mono">
                     Top Portfolio Drivers
+                    <span className="ml-2 normal-case tracking-normal text-muted-foreground/70">
+                      Click to see contributing alerts
+                    </span>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                     {review.topDrivers.slice(0, 3).map((d) => {
                       const positive = d.dollars > 0;
                       return (
-                        <div
+                        <button
                           key={d.label}
-                          className="rounded-md border border-border bg-card p-3 flex items-center justify-between gap-2"
+                          type="button"
+                          onClick={() => setDrill({ kind: "driver", row: d })}
+                          className="rounded-md border border-border bg-card p-3 flex items-center justify-between gap-2 text-left hover:border-primary/40 hover:bg-muted/30 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                           data-testid={`driver-${d.label}`}
+                          aria-label={`View ${d.contributions.length} contributing alerts for ${d.label}`}
                         >
-                          <div className="text-xs font-medium truncate">
-                            {d.label}
+                          <div className="min-w-0">
+                            <div className="text-xs font-medium truncate">
+                              {d.label}
+                            </div>
+                            <div className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                              {d.contributions.length} contribution
+                              {d.contributions.length === 1 ? "" : "s"}
+                            </div>
                           </div>
-                          <div
-                            className={cn(
-                              "font-mono text-sm font-semibold shrink-0",
-                              positive ? "text-destructive" : "text-success"
-                            )}
-                          >
-                            {positive ? "+" : ""}
-                            {formatDollars(d.dollars)}
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <div
+                              className={cn(
+                                "font-mono text-sm font-semibold",
+                                positive ? "text-destructive" : "text-success"
+                              )}
+                            >
+                              {positive ? "+" : ""}
+                              {formatDollars(d.dollars)}
+                            </div>
+                            <ArrowRight className="h-3 w-3 text-muted-foreground" />
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
@@ -796,6 +813,18 @@ function DrillInSheet({
       },
     ];
     relatedAlertIds = r.alertIds;
+  } else if (drill?.kind === "driver") {
+    const r = drill.row;
+    title = r.label;
+    description = `${r.contributions.length} contributing alert${r.contributions.length === 1 ? "" : "s"} sum to this driver.`;
+    extraTags = r.productCodes;
+    metricRows = [
+      {
+        label: "Net Driver Effect",
+        value: `${r.dollars > 0 ? "+" : ""}${formatDollars(r.dollars)}`,
+        tone: r.dollars > 0 ? "destructive" : "success",
+      },
+    ];
   }
 
   const relatedAlerts = alerts.filter((a) => relatedAlertIds.includes(a.id));
@@ -841,43 +870,168 @@ function DrillInSheet({
             ))}
           </div>
 
-          <div>
-            <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-mono mb-2">
-              Material Alerts ({relatedAlerts.length})
-            </div>
-            {relatedAlerts.length === 0 ? (
-              <p className="text-xs text-muted-foreground italic">
-                No material alerts triggered for this slice.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {relatedAlerts.map((a) => (
-                  <button
-                    key={a.id}
-                    onClick={() => onOpenAlert(a.id)}
-                    className="w-full text-left rounded-md border border-border hover:border-primary/40 hover:bg-muted/30 p-3 transition-colors"
-                    data-testid={`drill-alert-${a.id}`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium">
-                          {a.productCode} · {formatCategory(a.reserveCategory)}
-                        </div>
-                        <div className="text-[10px] text-muted-foreground font-mono">
-                          {a.monthLabel}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <VarianceCell dollars={a.varianceDollars} />
-                        <SeverityBadge severity={a.severity} />
-                        <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
-                      </div>
-                    </div>
-                  </button>
-                ))}
+          {/* Product drill: month-by-month underlying numbers from reserve_data */}
+          {drill?.kind === "product" && drill.row.monthRows.length > 0 && (
+            <div data-testid="drill-product-month-rows">
+              <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-mono mb-2">
+                Month-by-Month
               </div>
-            )}
-          </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="text-xs">Month</TableHead>
+                    <TableHead className="text-xs text-right">Forecast</TableHead>
+                    <TableHead className="text-xs text-right">Actual</TableHead>
+                    <TableHead className="text-xs text-right">Variance</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {drill.row.monthRows.map((m) => (
+                    <TableRow key={m.month}>
+                      <TableCell className="text-xs font-mono">{m.monthLabel}</TableCell>
+                      <TableCell className="text-xs font-mono text-right">
+                        {formatDollars(m.reservesForecastDollars)}
+                      </TableCell>
+                      <TableCell className="text-xs font-mono text-right">
+                        {formatDollars(m.reservesActualDollars)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <VarianceCell dollars={m.varianceDollars} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <p className="text-[10px] text-muted-foreground mt-1.5 italic">
+                Sums to the variance above. Source: <span className="font-mono">reserve_data</span>.
+              </p>
+            </div>
+          )}
+
+          {/* Category drill: per-product underlying numbers from reserve_data */}
+          {drill?.kind === "category" && drill.row.productRows.length > 0 && (
+            <div data-testid="drill-category-product-rows">
+              <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-mono mb-2">
+                By Product
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="text-xs">Product</TableHead>
+                    <TableHead className="text-xs text-right">Forecast</TableHead>
+                    <TableHead className="text-xs text-right">Actual</TableHead>
+                    <TableHead className="text-xs text-right">Variance</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {drill.row.productRows.map((p) => (
+                    <TableRow key={p.productCode}>
+                      <TableCell className="text-xs">
+                        <div className="font-mono font-semibold">{p.productCode}</div>
+                        <div className="text-[10px] text-muted-foreground">{p.productName}</div>
+                      </TableCell>
+                      <TableCell className="text-xs font-mono text-right">
+                        {formatDollars(p.reservesForecastDollars)}
+                      </TableCell>
+                      <TableCell className="text-xs font-mono text-right">
+                        {formatDollars(p.reservesActualDollars)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <VarianceCell dollars={p.varianceDollars} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <p className="text-[10px] text-muted-foreground mt-1.5 italic">
+                Sums to the category variance above. Source: <span className="font-mono">reserve_data</span>.
+              </p>
+            </div>
+          )}
+
+          {/* Driver drill: per-alert decomposed contributions */}
+          {drill?.kind === "driver" && (
+            <div data-testid="drill-driver-contributions">
+              <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-mono mb-2">
+                Contributing Alerts ({drill.row.contributions.length})
+              </div>
+              {drill.row.contributions.length === 0 ? (
+                <p className="text-xs text-muted-foreground italic">
+                  No alerts contributed to this driver.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {drill.row.contributions.map((c) => (
+                    <button
+                      key={`${c.alertId}-${c.dollars}`}
+                      onClick={() => onOpenAlert(c.alertId)}
+                      className="w-full text-left rounded-md border border-border hover:border-primary/40 hover:bg-muted/30 p-3 transition-colors"
+                      data-testid={`drill-driver-alert-${c.alertId}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium">
+                            {c.productCode} · {formatCategory(c.reserveCategory)}
+                          </div>
+                          <div className="text-[10px] text-muted-foreground font-mono">
+                            {c.monthLabel}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <VarianceCell dollars={c.dollars} />
+                          <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <p className="text-[10px] text-muted-foreground mt-2 italic">
+                Each row is one alert's signed effect on this driver — they sum to the net effect above. Click to open the variance decomposition.
+              </p>
+            </div>
+          )}
+
+          {/* Material Alerts (product / category drills) */}
+          {(drill?.kind === "product" || drill?.kind === "category") && (
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-mono mb-2">
+                Material Alerts ({relatedAlerts.length})
+              </div>
+              {relatedAlerts.length === 0 ? (
+                <p className="text-xs text-muted-foreground italic">
+                  No material alerts triggered for this slice.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {relatedAlerts.map((a) => (
+                    <button
+                      key={a.id}
+                      onClick={() => onOpenAlert(a.id)}
+                      className="w-full text-left rounded-md border border-border hover:border-primary/40 hover:bg-muted/30 p-3 transition-colors"
+                      data-testid={`drill-alert-${a.id}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium">
+                            {a.productCode} · {formatCategory(a.reserveCategory)}
+                          </div>
+                          <div className="text-[10px] text-muted-foreground font-mono">
+                            {a.monthLabel}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <VarianceCell dollars={a.varianceDollars} />
+                          <SeverityBadge severity={a.severity} />
+                          <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </SheetContent>
     </Sheet>

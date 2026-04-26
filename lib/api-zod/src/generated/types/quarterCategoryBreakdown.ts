@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { QuarterCategoryBreakdownAction } from "./quarterCategoryBreakdownAction";
+import type { QuarterCategoryProductRow } from "./quarterCategoryProductRow";
 
 export interface QuarterCategoryBreakdown {
   reserveCategory: string;
@@ -16,4 +17,6 @@ export interface QuarterCategoryBreakdown {
   action: QuarterCategoryBreakdownAction;
   alertIds: number[];
   productCodes: string[];
+  /** Per-product breakout that sums to the category total. */
+  productRows: QuarterCategoryProductRow[];
 }

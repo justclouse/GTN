@@ -5,9 +5,12 @@
  * GTN Reserves AI Co-Pilot API
  * OpenAPI spec version: 0.1.0
  */
+import type { QuarterDriverContribution } from "./quarterDriverContribution";
 
 export interface QuarterDriver {
   label: string;
   dollars: number;
   productCodes: string[];
+  /** Per-alert contributions that add up to `dollars`. Sorted by abs(dollars) desc. */
+  contributions: QuarterDriverContribution[];
 }
