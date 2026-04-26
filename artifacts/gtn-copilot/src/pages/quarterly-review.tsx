@@ -184,7 +184,7 @@ export default function QuarterlyReview() {
 
   const isIncrease = review?.action === "INCREASE";
   const isRelease = review?.action === "RELEASE";
-  const isNoAction = review?.action === "NO_ACTION";
+  const isNoAction = review?.action === "NO_CHANGE";
 
   return (
     <div className="space-y-6">

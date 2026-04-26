@@ -39,7 +39,10 @@ Pharma finance gross-to-net reserves monitoring tool. 4 fake drugs (ONCS, CARD, 
 - `/about` — About / Help
 
 ### Quarterly Review Module
-- Aggregates all material alerts within a quarter into a single net action (INCREASE/RELEASE reserves) with rationale.
+- Aggregates all material alerts within a quarter into a single net action (INCREASE/RELEASE/NO_CHANGE) with rationale.
+- Page sections (no duplicates): hero net-action card with Top Portfolio Drivers pills, 4 KPI strip (Gross Sales / Reserves Forecast / Reserves Actual / Net Sales Actual), `By Product` table, `By Reserve Category` table, `Material Alerts` table, Decision card (with disabled `Generate Memo Draft` placeholder + Approve), and audit log.
+- Drill-in: rows in `By Product` and `By Reserve Category` open a side `Sheet` (`DrillInSheet`) showing aggregated metrics + linked alerts; rows in `Material Alerts` navigate to `/alerts/:id`. All clickable rows have `role="button"` + `tabIndex=0` + Enter/Space keyboard handlers.
+- API contract: `QuarterlyReview` exposes `productBreakdown[]` (`QuarterProductBreakdown`), `categoryBreakdown[]` (`QuarterCategoryBreakdown`), and `alerts[]` (`QuarterAlertSummary`) — all action enums constrained to `INCREASE | RELEASE | NO_CHANGE`. Alerts are sorted by absolute variance descending so largest releases surface alongside largest accruals.
 - Q4 2025 is the live current quarter (PENDING). Q2 2025 and Q3 2025 are pre-seeded as APPROVED for historical context.
 - Backed by `reserveDecisionsTable` (lib/db/src/schema/gtn.ts). Approval persists via POST /api/quarterly-review/:quarter/approve.
 - Routes: GET /api/quarterly-review/quarters, GET /api/quarterly-review/:quarter, POST /api/quarterly-review/:quarter/approve.
