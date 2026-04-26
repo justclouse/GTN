@@ -153,10 +153,10 @@ export default function Dashboard() {
   const productEntries = Array.from(
     new Map(cells.map(h => [h.productCode, { code: h.productCode, name: h.productName }])).values()
   );
-  // Quarters sorted ascending by id ("YYYY-Qn"); show last 8 (which is exactly our 24-month dataset)
-  const quarterIds = Array.from(new Set(cells.map(h => h.quarter))).sort();
+  // Quarters sorted descending (most recent first); show last 8 (which is exactly our 24-month dataset)
+  const quarterIds = Array.from(new Set(cells.map(h => h.quarter))).sort().reverse();
   const quarterLabelMap = new Map(cells.map(h => [h.quarter, h.quarterLabel] as const));
-  const visibleQuarters = quarterIds.slice(-8);
+  const visibleQuarters = quarterIds.slice(0, 8);
 
   return (
     <div className="space-y-6">
