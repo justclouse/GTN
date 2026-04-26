@@ -54,6 +54,7 @@ import {
   CalendarRange,
   CheckCircle2,
   ClipboardList,
+  Mail,
   Minus,
   Sparkles,
 } from "lucide-react";
@@ -214,6 +215,43 @@ export default function QuarterlyReview() {
   const isRelease = review?.action === "RELEASE";
   const isNoAction = review?.action === "NO_CHANGE";
   const isApproved = review?.status === "APPROVED";
+
+  // Build a mailto: link that drafts an approval-request email to the
+  // controller / VP Finance with the recommended quarterly decision baked in.
+  // Used for the "Email for Approval" button when the quarter is open.
+  const buildApprovalMailto = () => {
+    if (!review) return "";
+    const action = review.action === "INCREASE" ? "INCREASE" : review.action === "RELEASE" ? "RELEASE" : "NO CHANGE";
+    const subject = `Approval needed: GTN Reserve Adjustment — ${review.quarterLabel} — ${action} ${formatDollars(review.totalAdjustmentDollars)}`;
+    const topDriverLines = review.topDrivers.slice(0, 3)
+      .map((d, i) => `  ${i + 1}. ${d.label}: ${d.dollars >= 0 ? "+" : "−"}${formatDollars(Math.abs(d.dollars))}`)
+      .join("\n");
+    const body = [
+      `Hi,`,
+      ``,
+      `Requesting your approval to book the recommended GTN reserve adjustment for ${review.quarterLabel}.`,
+      ``,
+      `RECOMMENDED ACTION`,
+      `  ${action} ${formatDollars(review.totalAdjustmentDollars)}`,
+      `  Net Sales impact: ${review.netSalesImpactDollars >= 0 ? "+" : "−"}${formatDollars(Math.abs(review.netSalesImpactDollars))}`,
+      ``,
+      `QUARTER SUMMARY`,
+      `  Gross Sales: ${formatDollars(review.grossSalesDollars)}`,
+      `  Reserves (Forecast): ${formatDollars(review.totalReservesForecastDollars)} (${formatPercent(review.gtnPctForecast)} GTN)`,
+      `  Reserves (Actual):   ${formatDollars(review.totalReservesActualDollars)} (${formatPercent(review.gtnPctActual)} GTN)`,
+      ``,
+      topDriverLines ? `TOP DRIVERS\n${topDriverLines}` : "",
+      ``,
+      `RATIONALE`,
+      `  ${review.rationale}`,
+      ``,
+      `Once approved, I'll book the adjustment in the system. Reply APPROVED or open the dashboard to approve directly:`,
+      `${typeof window !== "undefined" ? window.location.href : ""}`,
+      ``,
+      `— Sent from GTN Reserves Co-Pilot`,
+    ].filter(Boolean).join("\n");
+    return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  };
 
   // Quarter-over-quarter comparison: find the immediate predecessor in the
   // (newest-first) quarters list so the user can see direction-of-change vs
@@ -705,6 +743,20 @@ export default function QuarterlyReview() {
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
+                  {!isApproved && !isNoAction && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      asChild
+                      className="gap-1.5"
+                      data-testid="button-email-approval"
+                    >
+                      <a href={buildApprovalMailto()}>
+                        <Mail className="h-3.5 w-3.5" />
+                        Email for Approval
+                      </a>
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     variant="outline"

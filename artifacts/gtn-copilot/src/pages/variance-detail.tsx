@@ -118,6 +118,9 @@ export default function VarianceDetail() {
 
     const action = recommendation.action === "INCREASE" ? "INCREASE RESERVES" : "RELEASE RESERVES";
     const actionColor = recommendation.action === "INCREASE" ? "#dc2626" : "#16a34a";
+    const varianceDollars = recommendation.varianceDollars;
+    const netSalesImpact = recommendation.netSalesImpact;
+    const rationale = recommendation.rationale;
 
     const drivers = [
       { label: "Volume change", value: decomposition.volumeEffect },
@@ -192,10 +195,10 @@ export default function VarianceDetail() {
   <div class="rec-box">
     <div>
       <div class="rec-action">${action}</div>
-      <div class="rec-amount">${fmt(recommendation.varianceAmount)}</div>
-      <div class="rec-impact">Net Sales impact: ${fmtSigned(-recommendation.varianceAmount)}</div>
+      <div class="rec-amount">${fmt(varianceDollars)}</div>
+      <div class="rec-impact">Net Sales impact: ${fmtSigned(netSalesImpact)}</div>
     </div>
-    <div class="rec-text">${recommendation.narrative}</div>
+    <div class="rec-text">${rationale}</div>
   </div>
 
   <div class="section">
@@ -205,13 +208,13 @@ export default function VarianceDetail() {
         <div class="card-label">Estimate (Forecast) · Original Plan</div>
         <div class="card-row"><span>${alert.reserveCategory.replace(/_/g, " ")} Reserve</span><span class="card-val">${fmt(recommendation.forecastReserve)}</span></div>
         <div class="card-row"><span>% of Total Gross</span><span class="card-val">${pct(recommendation.forecastReserveRatePct)}</span></div>
-        <div class="card-row"><span>Net Sales</span><span class="card-val">${fmt(recommendation.forecastNetSales)}</span></div>
+        <div class="card-row"><span>Net Sales</span><span class="card-val">${fmt(recommendation.netSalesForecast)}</span></div>
       </div>
       <div class="card" style="border-color:${actionColor}40;">
         <div class="card-label">Actual (Booked) · Period Close</div>
         <div class="card-row"><span>${alert.reserveCategory.replace(/_/g, " ")} Reserve</span><span class="card-val">${fmt(recommendation.actualReserve)}</span></div>
         <div class="card-row"><span>% of Total Gross</span><span class="card-val" style="color:${actionColor};">${pct(recommendation.actualReserveRatePct)}</span></div>
-        <div class="card-row"><span>Net Sales</span><span class="card-val">${fmt(recommendation.actualNetSales)}</span></div>
+        <div class="card-row"><span>Net Sales</span><span class="card-val">${fmt(recommendation.netSalesActual)}</span></div>
       </div>
     </div>
   </div>
@@ -224,7 +227,7 @@ export default function VarianceDetail() {
       <tfoot>
         <tr style="font-weight:600;">
           <td style="padding:8px;border-top:2px solid #111827;">Total Variance</td>
-          <td style="padding:8px;border-top:2px solid #111827;text-align:right;font-family:monospace;color:${actionColor};">${fmtSigned(recommendation.varianceAmount)}</td>
+          <td style="padding:8px;border-top:2px solid #111827;text-align:right;font-family:monospace;color:${actionColor};">${fmtSigned(varianceDollars)}</td>
         </tr>
       </tfoot>
     </table>
