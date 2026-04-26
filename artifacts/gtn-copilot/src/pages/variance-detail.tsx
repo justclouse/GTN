@@ -108,10 +108,150 @@ export default function VarianceDetail() {
   const handleDismiss = () => setStatus("dismissed", "dismissed");
 
   const handleExport = () => {
-    toast({
-      title: "Memo Exported",
-      description: "Variance memo has been exported to PDF.",
-    });
+    if (!alertDetail) return;
+    const { alert, decomposition, recommendation } = alertDetail;
+
+    const fmt = (n: number) =>
+      new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Math.abs(n));
+    const fmtSigned = (n: number) => (n >= 0 ? "+" : "−") + fmt(n);
+    const pct = (n: number) => n.toFixed(1) + "%";
+
+    const action = recommendation.action === "INCREASE" ? "INCREASE RESERVES" : "RELEASE RESERVES";
+    const actionColor = recommendation.action === "INCREASE" ? "#dc2626" : "#16a34a";
+
+    const drivers = [
+      { label: "Volume change", value: decomposition.volumeEffect },
+      { label: "Price / WAC change", value: decomposition.priceEffect },
+      { label: "Channel mix shift", value: decomposition.channelMixEffect },
+      { label: "Reserve rate change", value: decomposition.rateEffect },
+      { label: "Timing / accrual", value: decomposition.timingEffect },
+    ].filter(d => Math.abs(d.value) >= 1000);
+
+    const driversHtml = drivers
+      .map(d => {
+        const color = d.value > 0 ? "#dc2626" : "#16a34a";
+        return `<tr>
+          <td style="padding:6px 8px;border-bottom:1px solid #e5e7eb;">${d.label}</td>
+          <td style="padding:6px 8px;border-bottom:1px solid #e5e7eb;text-align:right;font-family:monospace;color:${color};">${fmtSigned(d.value)}</td>
+        </tr>`;
+      })
+      .join("");
+
+    const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Variance Memo — ${alert.productCode} ${alert.reserveCategory.replace(/_/g, " ")} ${alert.monthLabel}</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; color: #111827; background: #fff; padding: 48px; max-width: 800px; margin: 0 auto; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 32px; padding-bottom: 20px; border-bottom: 2px solid #111827; }
+    .header-title { font-size: 22px; font-weight: 700; }
+    .header-meta { text-align: right; color: #6b7280; font-size: 11px; line-height: 1.8; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; letter-spacing: .05em; }
+    .badge-critical { background: #fee2e2; color: #991b1b; }
+    .badge-high { background: #ffedd5; color: #9a3412; }
+    .badge-medium { background: #fef9c3; color: #854d0e; }
+    .section { margin-bottom: 28px; }
+    .section-title { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #6b7280; margin-bottom: 10px; }
+    .rec-box { border: 1.5px solid ${actionColor}; border-radius: 8px; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 28px; }
+    .rec-action { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: ${actionColor}; }
+    .rec-amount { font-size: 28px; font-weight: 700; color: ${actionColor}; }
+    .rec-impact { font-size: 11px; color: #6b7280; margin-top: 2px; }
+    .rec-text { font-size: 13px; color: #374151; max-width: 460px; line-height: 1.5; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 28px; }
+    .card { border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; }
+    .card-label { font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #9ca3af; margin-bottom: 10px; }
+    .card-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #f3f4f6; }
+    .card-row:last-child { border: none; }
+    .card-val { font-family: monospace; font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; padding: 6px 8px; background: #f9fafb; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #6b7280; border-bottom: 2px solid #e5e7eb; }
+    .footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid #e5e7eb; font-size: 11px; color: #9ca3af; display: flex; justify-content: space-between; }
+    @media print { body { padding: 32px; } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div style="font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#6b7280;margin-bottom:6px;">GTN Reserves Co-Pilot</div>
+      <div class="header-title">Variance Memo</div>
+      <div style="margin-top:8px;display:flex;gap:8px;align-items:center;">
+        <span class="badge badge-${alert.severity.toLowerCase()}">${alert.severity}</span>
+        <span style="color:#6b7280;font-size:12px;">${alert.productName} (${alert.productCode}) · ${alert.reserveCategory.replace(/_/g, " ")} · ${alert.monthLabel}</span>
+      </div>
+    </div>
+    <div class="header-meta">
+      Prepared by GTN Co-Pilot<br/>
+      ${new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}<br/>
+      Alert ID #${alert.id}<br/>
+      Status: ${alert.status.replace(/_/g, " ")}
+    </div>
+  </div>
+
+  <div class="rec-box">
+    <div>
+      <div class="rec-action">${action}</div>
+      <div class="rec-amount">${fmt(recommendation.varianceAmount)}</div>
+      <div class="rec-impact">Net Sales impact: ${fmtSigned(-recommendation.varianceAmount)}</div>
+    </div>
+    <div class="rec-text">${recommendation.narrative}</div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Estimate vs Actual — ${alert.reserveCategory.replace(/_/g, " ")}</div>
+    <div class="grid2">
+      <div class="card" style="border-color:#d1d5db;">
+        <div class="card-label">Estimate (Forecast) · Original Plan</div>
+        <div class="card-row"><span>${alert.reserveCategory.replace(/_/g, " ")} Reserve</span><span class="card-val">${fmt(recommendation.forecastReserve)}</span></div>
+        <div class="card-row"><span>% of Total Gross</span><span class="card-val">${pct(recommendation.forecastReserveRatePct)}</span></div>
+        <div class="card-row"><span>Net Sales</span><span class="card-val">${fmt(recommendation.forecastNetSales)}</span></div>
+      </div>
+      <div class="card" style="border-color:${actionColor}40;">
+        <div class="card-label">Actual (Booked) · Period Close</div>
+        <div class="card-row"><span>${alert.reserveCategory.replace(/_/g, " ")} Reserve</span><span class="card-val">${fmt(recommendation.actualReserve)}</span></div>
+        <div class="card-row"><span>% of Total Gross</span><span class="card-val" style="color:${actionColor};">${pct(recommendation.actualReserveRatePct)}</span></div>
+        <div class="card-row"><span>Net Sales</span><span class="card-val">${fmt(recommendation.actualNetSales)}</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Variance Attribution</div>
+    <table>
+      <thead><tr><th>Driver</th><th style="text-align:right;">Impact</th></tr></thead>
+      <tbody>${driversHtml}</tbody>
+      <tfoot>
+        <tr style="font-weight:600;">
+          <td style="padding:8px;border-top:2px solid #111827;">Total Variance</td>
+          <td style="padding:8px;border-top:2px solid #111827;text-align:right;font-family:monospace;color:${actionColor};">${fmtSigned(recommendation.varianceAmount)}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  ${recommendation.driftReason ? `
+  <div class="section">
+    <div class="section-title">Root Cause</div>
+    <div style="border-left:3px solid #6366f1;padding:10px 14px;background:#f5f3ff;border-radius:0 6px 6px 0;font-size:13px;color:#374151;line-height:1.5;">${recommendation.driftReason}</div>
+  </div>` : ""}
+
+  <div class="footer">
+    <span>GTN Reserves Co-Pilot · Synthetic data for demonstration purposes</span>
+    <span>Exported ${new Date().toISOString().replace("T", " ").slice(0, 19)} UTC</span>
+  </div>
+</body>
+</html>`;
+
+    const win = window.open("", "_blank", "width=900,height=700");
+    if (!win) {
+      toast({ title: "Pop-up blocked", description: "Allow pop-ups for this site and try again.", variant: "destructive" });
+      return;
+    }
+    win.document.write(html);
+    win.document.close();
+    win.focus();
+    setTimeout(() => { win.print(); }, 400);
   };
 
   if (isLoadingAlert || !alertDetail) {
