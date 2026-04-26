@@ -158,6 +158,28 @@ paths:
                 items:
                   $ref: "#/components/schemas/QuarterlyHeatmapCell"
 
+  /gtn/period-kpis:
+    get:
+      operationId: getPeriodKpis
+      tags: [gtn]
+      summary: Leadership KPI snapshot for a selectable trailing window (1, 3, 6, 9, or 12 months) with actual-vs-forecast comparisons.
+      parameters:
+        - name: months
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum: [1, 3, 6, 9, 12]
+            default: 12
+          description: Trailing window length in months ending at the latest dataset month.
+      responses:
+        "200":
+          description: Period-scoped KPIs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PeriodKpis"
+
   /gtn/trend-data:
     get:
       operationId: getTrendData
@@ -573,6 +595,63 @@ components:
         - varianceDollars
         - variancePct
         - severity
+
+    PeriodKpis:
+      type: object
+      description: Leadership KPI snapshot for a selectable trailing window. All dollar fields are sums for the window; percentages are aggregate (sum of reserves over sum of gross), not averages.
+      properties:
+        monthsCount:
+          type: integer
+          description: Window length in months actually returned (≤ requested).
+        periodLabel:
+          type: string
+          description: Human label for the window, e.g. "Oct '25 – Dec '25".
+        startMonthLabel:
+          type: string
+        endMonthLabel:
+          type: string
+        grossSales:
+          type: number
+        netSalesActual:
+          type: number
+          description: grossSales - reservesActual
+        netSalesForecast:
+          type: number
+          description: grossSales - reservesForecast
+        reservesActual:
+          type: number
+        reservesForecast:
+          type: number
+        reserveVarianceDollars:
+          type: number
+          description: reservesActual - reservesForecast (positive = over-reserved / unfavorable to net sales)
+        reserveVariancePct:
+          type: number
+          description: reserveVarianceDollars as percent of reservesForecast
+        gtnPctActual:
+          type: number
+          description: reservesActual / grossSales × 100
+        gtnPctForecast:
+          type: number
+          description: reservesForecast / grossSales × 100
+        gtnDriftBps:
+          type: number
+          description: (gtnPctActual - gtnPctForecast) × 100, in basis points (positive = unfavorable price erosion).
+      required:
+        - monthsCount
+        - periodLabel
+        - startMonthLabel
+        - endMonthLabel
+        - grossSales
+        - netSalesActual
+        - netSalesForecast
+        - reservesActual
+        - reservesForecast
+        - reserveVarianceDollars
+        - reserveVariancePct
+        - gtnPctActual
+        - gtnPctForecast
+        - gtnDriftBps
 
     QuarterlyHeatmapCell:
       type: object

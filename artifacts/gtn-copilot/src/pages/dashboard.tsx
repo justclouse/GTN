@@ -1,5 +1,7 @@
+import { useState } from "react";
 import {
   useGetDashboard,
+  useGetPeriodKpis,
   useGetQuarterlyHeatmap,
   useListQuarters,
 } from "@workspace/api-client-react";
@@ -7,6 +9,7 @@ import { formatDollars, formatPercent } from "@/lib/format";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ArrowRight, CalendarDays, CheckCircle2, ClipboardList, Clock, TrendingDown, TrendingUp } from "lucide-react";
 import { Link } from "wouter";
 import {
@@ -21,41 +24,64 @@ import {
 } from "recharts";
 import { cn } from "@/lib/utils";
 
-function KpiCard({ title, value, periodLabel, momDelta, yoyDelta, isPositiveGood = true }: { title: string, value: string, periodLabel: string, momDelta: number, yoyDelta: number, isPositiveGood?: boolean }) {
-  const isMomGood = isPositiveGood ? momDelta >= 0 : momDelta <= 0;
-  const isYoyGood = isPositiveGood ? yoyDelta >= 0 : yoyDelta <= 0;
+// Period selector — drives ONLY the top KPI strip; the heatmap, trend chart,
+// and decisions timeline below remain on their fixed (longer) windows.
+const PERIOD_OPTIONS = [
+  { value: "1", label: "1M", title: "1 Month" },
+  { value: "3", label: "1Q", title: "1 Quarter" },
+  { value: "6", label: "2Q", title: "2 Quarters" },
+  { value: "9", label: "3Q", title: "3 Quarters" },
+  { value: "12", label: "1Y", title: "1 Year" },
+] as const;
 
+type Tone = "good" | "bad" | "neutral";
+
+function KpiCard({
+  title,
+  value,
+  comparisonLabel,
+  comparisonValue,
+  comparisonTone,
+}: {
+  title: string;
+  value: string;
+  comparisonLabel: string;
+  comparisonValue: string;
+  comparisonTone: Tone;
+}) {
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <div className="space-y-0.5">
-          <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
-          <div className="text-[10px] uppercase tracking-wider font-mono text-muted-foreground/70">
-            TTM · {periodLabel}
-          </div>
+    <Card className="overflow-hidden">
+      <CardContent className="p-4">
+        <div className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider truncate">
+          {title}
         </div>
-      </CardHeader>
-      <CardContent>
-        <div className="text-2xl font-bold">{value}</div>
-        <div className="flex items-center justify-between mt-4">
-          <div className="flex flex-col">
-            <span className="text-xs text-muted-foreground mb-1">MoM</span>
-            <div className={cn("flex items-center text-xs", isMomGood ? "text-success" : "text-destructive")}>
-              {momDelta > 0 ? <TrendingUp className="h-3 w-3 mr-1" /> : <TrendingDown className="h-3 w-3 mr-1" />}
-              {Math.abs(momDelta).toFixed(1)}%
-            </div>
-          </div>
-          <div className="flex flex-col">
-            <span className="text-xs text-muted-foreground mb-1">YoY</span>
-            <div className={cn("flex items-center text-xs", isYoyGood ? "text-success" : "text-destructive")}>
-              {yoyDelta > 0 ? <TrendingUp className="h-3 w-3 mr-1" /> : <TrendingDown className="h-3 w-3 mr-1" />}
-              {Math.abs(yoyDelta).toFixed(1)}%
-            </div>
-          </div>
+        <div className="text-xl font-bold font-mono mt-1.5 truncate" title={value}>{value}</div>
+        <div className="mt-2 text-[10px] flex items-baseline gap-1 whitespace-nowrap overflow-hidden">
+          <span className="text-muted-foreground">{comparisonLabel}</span>
+          <span
+            className={cn(
+              "font-mono font-semibold truncate",
+              comparisonTone === "good" && "text-success",
+              comparisonTone === "bad" && "text-destructive",
+              comparisonTone === "neutral" && "text-foreground/80"
+            )}
+            title={comparisonValue}
+          >
+            {comparisonValue}
+          </span>
         </div>
       </CardContent>
     </Card>
   );
+}
+
+function formatBps(bps: number): string {
+  const sign = bps > 0 ? "+" : bps < 0 ? "−" : "";
+  return `${sign}${Math.abs(bps).toFixed(0)} bps`;
+}
+
+function formatSignedDollars(n: number): string {
+  return `${n > 0 ? "+" : n < 0 ? "−" : ""}${formatDollars(Math.abs(n))}`;
 }
 
 // Color a quarterly-heatmap cell by signed variance + severity intensity.
@@ -96,15 +122,20 @@ function quarterToBounds(quarter: string): { after: string; before: string } | n
 }
 
 export default function Dashboard() {
+  const [periodMonths, setPeriodMonths] = useState<string>("12");
   const { data: dashboard, isLoading } = useGetDashboard();
+  const { data: periodKpis, isLoading: periodLoading } = useGetPeriodKpis(
+    { months: parseInt(periodMonths, 10) as 1 | 3 | 6 | 9 | 12 },
+  );
   const { data: quarterlyHeatmap, isLoading: heatmapLoading } = useGetQuarterlyHeatmap();
   const { data: quarters, isLoading: quartersLoading } = useListQuarters();
 
   if (isLoading || !dashboard) {
     return (
       <div className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-32 w-full" />)}
+        <Skeleton className="h-10 w-96" />
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+          {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-24 w-full" />)}
         </div>
         <Skeleton className="h-80 w-full" />
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -115,19 +146,7 @@ export default function Dashboard() {
     );
   }
 
-  const { kpis, trendData } = dashboard;
-
-  // Derive the Trailing Twelve Months window from the trend series (last 12 months
-  // of the dataset). Used so every KPI carries an explicit time horizon.
-  const ttmTrend = trendData.slice(-12);
-  const ttmStartLabel = ttmTrend[0]?.monthLabel ?? "";
-  const ttmEndLabel = ttmTrend[ttmTrend.length - 1]?.monthLabel ?? "";
-  const ttmPeriodShort = ttmStartLabel && ttmEndLabel
-    ? `${ttmStartLabel.replace(" 20", " '")} – ${ttmEndLabel.replace(" 20", " '")}`
-    : "Last 12 months";
-  const ttmPeriodLong = ttmStartLabel && ttmEndLabel
-    ? `${ttmStartLabel} – ${ttmEndLabel}`
-    : "Last 12 months";
+  const { trendData } = dashboard;
 
   // Build product × quarter matrix from the quarterly heatmap data
   const cells = quarterlyHeatmap ?? [];
@@ -148,44 +167,109 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {/* Period selector + 6 KPIs — actuals vs forecast for the selected window.
+          Selector ONLY drives this strip; the heatmap, trend chart, and decisions
+          timeline below stay on their own (longer) horizons. */}
       <div className="space-y-3">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <CalendarDays className="h-3.5 w-3.5" />
-          <span className="font-mono uppercase tracking-wider">Trailing Twelve Months</span>
-          <span className="font-mono text-foreground">{ttmPeriodLong}</span>
-          <span className="text-muted-foreground/60">· deltas vs prior month (MoM) & prior year (YoY)</span>
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <CalendarDays className="h-3.5 w-3.5" />
+            <span className="font-mono uppercase tracking-wider">Period:</span>
+            <span className="font-mono text-foreground" data-testid="period-label">
+              {periodKpis?.periodLabel ?? "—"}
+            </span>
+            <span className="text-muted-foreground/60 hidden md:inline">· comparisons vs forecast</span>
+          </div>
+          <Tabs value={periodMonths} onValueChange={setPeriodMonths}>
+            <TabsList className="h-8" data-testid="tabs-period">
+              {PERIOD_OPTIONS.map(opt => (
+                <TabsTrigger
+                  key={opt.value}
+                  value={opt.value}
+                  className="text-xs px-3 h-7"
+                  title={opt.title}
+                  data-testid={`tab-period-${opt.value}`}
+                >
+                  {opt.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <KpiCard
-            title="Gross Sales"
-            value={formatDollars(kpis.totalGrossSalesTTM)}
-            periodLabel={ttmPeriodShort}
-            momDelta={kpis.grossSalesMoMDelta}
-            yoyDelta={kpis.grossSalesYoYDelta}
-          />
-          <KpiCard
-            title="Total Reserves"
-            value={formatDollars(kpis.totalReservesTTM)}
-            periodLabel={ttmPeriodShort}
-            momDelta={kpis.reservesMoMDelta}
-            yoyDelta={kpis.reservesYoYDelta}
-            isPositiveGood={false}
-          />
-          <KpiCard
-            title="GTN %"
-            value={formatPercent(kpis.gtnPctTTM)}
-            periodLabel={ttmPeriodShort}
-            momDelta={kpis.gtnPctMoMDelta}
-            yoyDelta={kpis.gtnPctYoYDelta}
-            isPositiveGood={false}
-          />
-          <KpiCard
-            title="Net Sales"
-            value={formatDollars(kpis.netSalesTTM)}
-            periodLabel={ttmPeriodShort}
-            momDelta={kpis.netSalesMoMDelta}
-            yoyDelta={kpis.netSalesYoYDelta}
-          />
+        <div className={cn(
+          "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 transition-opacity",
+          periodLoading && "opacity-60"
+        )}>
+          {!periodKpis && [...Array(6)].map((_, i) => (
+            <Skeleton key={i} className="h-24 w-full" />
+          ))}
+          {periodKpis && (
+            <>
+              <KpiCard
+                title="Gross Sales"
+                value={formatDollars(periodKpis.grossSales)}
+                comparisonLabel="period total"
+                comparisonValue={`${periodKpis.monthsCount} mo`}
+                comparisonTone="neutral"
+              />
+              <KpiCard
+                title="Net Sales (Actual)"
+                value={formatDollars(periodKpis.netSalesActual)}
+                comparisonLabel="vs forecast"
+                comparisonValue={formatSignedDollars(periodKpis.netSalesActual - periodKpis.netSalesForecast)}
+                comparisonTone={
+                  periodKpis.netSalesActual >= periodKpis.netSalesForecast ? "good" : "bad"
+                }
+              />
+              <KpiCard
+                title="Reserves (Actual)"
+                value={formatDollars(periodKpis.reservesActual)}
+                comparisonLabel="forecast"
+                comparisonValue={formatDollars(periodKpis.reservesForecast)}
+                comparisonTone="neutral"
+              />
+              <KpiCard
+                title="Reserve $ Variance"
+                value={formatSignedDollars(periodKpis.reserveVarianceDollars)}
+                comparisonLabel="vs forecast"
+                comparisonValue={`${periodKpis.reserveVariancePct > 0 ? "+" : ""}${periodKpis.reserveVariancePct.toFixed(1)}%`}
+                // Positive variance = over-reserved = unfavorable to net sales.
+                comparisonTone={
+                  periodKpis.reserveVarianceDollars > 0
+                    ? "bad"
+                    : periodKpis.reserveVarianceDollars < 0
+                      ? "good"
+                      : "neutral"
+                }
+              />
+              <KpiCard
+                title="GTN % (Actual)"
+                value={formatPercent(periodKpis.gtnPctActual)}
+                comparisonLabel="forecast"
+                comparisonValue={formatPercent(periodKpis.gtnPctForecast)}
+                comparisonTone="neutral"
+              />
+              <KpiCard
+                title="Net Price Drift"
+                value={formatBps(periodKpis.gtnDriftBps)}
+                comparisonLabel="vs forecast"
+                comparisonValue={
+                  periodKpis.gtnDriftBps > 0
+                    ? "erosion"
+                    : periodKpis.gtnDriftBps < 0
+                      ? "gain"
+                      : "on plan"
+                }
+                comparisonTone={
+                  periodKpis.gtnDriftBps > 0
+                    ? "bad"
+                    : periodKpis.gtnDriftBps < 0
+                      ? "good"
+                      : "neutral"
+                }
+              />
+            </>
+          )}
         </div>
       </div>
 

@@ -65,6 +65,35 @@ export interface HeatmapCell {
   severity: string;
 }
 
+/**
+ * Leadership KPI snapshot for a selectable trailing window. All dollar fields are sums for the window; percentages are aggregate (sum of reserves over sum of gross), not averages.
+ */
+export interface PeriodKpis {
+  /** Window length in months actually returned (≤ requested). */
+  monthsCount: number;
+  /** Human label for the window, e.g. "Oct '25 – Dec '25". */
+  periodLabel: string;
+  startMonthLabel: string;
+  endMonthLabel: string;
+  grossSales: number;
+  /** grossSales - reservesActual */
+  netSalesActual: number;
+  /** grossSales - reservesForecast */
+  netSalesForecast: number;
+  reservesActual: number;
+  reservesForecast: number;
+  /** reservesActual - reservesForecast (positive = over-reserved / unfavorable to net sales) */
+  reserveVarianceDollars: number;
+  /** reserveVarianceDollars as percent of reservesForecast */
+  reserveVariancePct: number;
+  /** reservesActual / grossSales × 100 */
+  gtnPctActual: number;
+  /** reservesForecast / grossSales × 100 */
+  gtnPctForecast: number;
+  /** (gtnPctActual - gtnPctForecast) × 100, in basis points (positive = unfavorable price erosion). */
+  gtnDriftBps: number;
+}
+
 export type QuarterlyHeatmapCellSeverity =
   (typeof QuarterlyHeatmapCellSeverity)[keyof typeof QuarterlyHeatmapCellSeverity];
 
@@ -507,6 +536,24 @@ export type ListReserveDataParams = {
   startMonth?: number;
   endMonth?: number;
 };
+
+export type GetPeriodKpisParams = {
+  /**
+   * Trailing window length in months ending at the latest dataset month.
+   */
+  months?: GetPeriodKpisMonths;
+};
+
+export type GetPeriodKpisMonths =
+  (typeof GetPeriodKpisMonths)[keyof typeof GetPeriodKpisMonths];
+
+export const GetPeriodKpisMonths = {
+  NUMBER_1: 1,
+  NUMBER_3: 3,
+  NUMBER_6: 6,
+  NUMBER_9: 9,
+  NUMBER_12: 12,
+} as const;
 
 export type GetTrendDataParams = {
   productCode?: string;

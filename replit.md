@@ -31,7 +31,7 @@ See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and pa
 Pharma finance gross-to-net reserves monitoring tool. 4 fake drugs (ONCS, CARD, NEUR, IMMU). 24 months of synthetic data (~$10B TTM gross sales). Ages 1-month variances against forecast and surfaces material alerts (>$1M and >5% threshold).
 
 ### Pages (artifacts/gtn-copilot)
-- `/` — Dashboard (KPIs, GTN waterfall, alerts heatmap)
+- `/` — Dashboard (period-selectable KPIs, quarterly heatmap, trend chart, decisions timeline). Top KPI strip has a 1M/1Q/2Q/3Q/1Y selector that drives ONLY 6 cards: Gross Sales, Net Sales (Actual) vs forecast, Reserves (Actual) with forecast context, Reserve $ Variance, GTN % (Actual) with forecast context, Net Price Drift (bps). Backed by GET /api/gtn/period-kpis?months=N (N ∈ {1,3,6,9,12}); strict 400 on invalid input. Heatmap/trend/timeline are independent of the selector.
 - `/alerts` — Alerts feed list
 - `/alerts/:id` — Variance detail with decomposition + recommendation card + AI narrative
 - `/scenario` — Scenario planner (price/volume/rebate impact modeling) with AI commentary

@@ -11,6 +11,7 @@ import { eq, and, gte, lte, desc, sql } from "drizzle-orm";
 import {
   ListMonthlyDataQueryParams,
   ListReserveDataQueryParams,
+  GetPeriodKpisQueryParams,
   GetTrendDataQueryParams,
   ListChannelDataQueryParams,
 } from "@workspace/api-zod";
@@ -320,6 +321,80 @@ router.get("/gtn/quarterly-heatmap", async (_req, res): Promise<void> => {
   });
 
   res.json(result);
+});
+
+// GET /gtn/period-kpis?months=N
+// Leadership KPI snapshot for a selectable trailing window. Aggregates gross
+// sales (monthly_data) and reserves (actual + forecast from reserve_data) over
+// the last N months of the dataset and computes derived metrics:
+//   - reserveVarianceDollars = reservesActual - reservesForecast
+//   - gtnPctActual / gtnPctForecast (aggregate, weighted by gross)
+//   - gtnDriftBps = (actual − forecast) × 100, basis points
+router.get("/gtn/period-kpis", async (req, res): Promise<void> => {
+  // Strict contract: invalid `months` returns 400 (consistent with /gtn/trend-data),
+  // never silently falls back. The OpenAPI/zod schema enforces the {1,3,6,9,12}
+  // enum and applies the default of 12 when the parameter is absent. Express
+  // query params arrive as strings, so we coerce the value to Number before
+  // parsing — non-numeric input becomes NaN which the literal union rejects.
+  const rawMonths = req.query.months;
+  const coerced = {
+    ...(rawMonths !== undefined ? { months: Number(rawMonths) } : {}),
+  };
+  const parsed = GetPeriodKpisQueryParams.safeParse(coerced);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const months = parsed.data.months;
+
+  // Dataset spans months 1..24; window is the trailing N months ending at 24.
+  const endMonth = 24;
+  const startMonth = Math.max(1, endMonth - months + 1);
+
+  const monthly = await db
+    .select()
+    .from(monthlyDataTable)
+    .where(and(gte(monthlyDataTable.month, startMonth), lte(monthlyDataTable.month, endMonth)));
+
+  const reserves = await db
+    .select()
+    .from(reserveDataTable)
+    .where(and(gte(reserveDataTable.month, startMonth), lte(reserveDataTable.month, endMonth)));
+
+  const grossSales = monthly.reduce((s, r) => s + r.grossSalesDollars, 0);
+  const reservesActual = reserves.reduce((s, r) => s + r.accruedReserveDollars, 0);
+  const reservesForecast = reserves.reduce((s, r) => s + r.forecastReserveDollars, 0);
+
+  const netSalesActual = grossSales - reservesActual;
+  const netSalesForecast = grossSales - reservesForecast;
+  const reserveVarianceDollars = reservesActual - reservesForecast;
+  const reserveVariancePct = reservesForecast > 0 ? (reserveVarianceDollars / reservesForecast) * 100 : 0;
+  const gtnPctActual = grossSales > 0 ? (reservesActual / grossSales) * 100 : 0;
+  const gtnPctForecast = grossSales > 0 ? (reservesForecast / grossSales) * 100 : 0;
+  const gtnDriftBps = (gtnPctActual - gtnPctForecast) * 100;
+
+  const startMonthLabel = getMonthLabel(startMonth);
+  const endMonthLabel = getMonthLabel(endMonth);
+  const periodLabel = startMonth === endMonth
+    ? endMonthLabel
+    : `${startMonthLabel} – ${endMonthLabel}`;
+
+  res.json({
+    monthsCount: endMonth - startMonth + 1,
+    periodLabel,
+    startMonthLabel,
+    endMonthLabel,
+    grossSales,
+    netSalesActual,
+    netSalesForecast,
+    reservesActual,
+    reservesForecast,
+    reserveVarianceDollars,
+    reserveVariancePct,
+    gtnPctActual,
+    gtnPctForecast,
+    gtnDriftBps,
+  });
 });
 
 // GET /gtn/trend-data

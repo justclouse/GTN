@@ -204,6 +204,63 @@ export const GetQuarterlyHeatmapResponse = zod.array(
 );
 
 /**
+ * @summary Leadership KPI snapshot for a selectable trailing window (1, 3, 6, 9, or 12 months) with actual-vs-forecast comparisons.
+ */
+export const getPeriodKpisQueryMonthsDefault = 12;
+
+export const GetPeriodKpisQueryParams = zod.object({
+  months: zod
+    .union([
+      zod.literal(1),
+      zod.literal(3),
+      zod.literal(6),
+      zod.literal(9),
+      zod.literal(12),
+    ])
+    .default(getPeriodKpisQueryMonthsDefault)
+    .describe(
+      "Trailing window length in months ending at the latest dataset month.",
+    ),
+});
+
+export const GetPeriodKpisResponse = zod
+  .object({
+    monthsCount: zod
+      .number()
+      .describe("Window length in months actually returned (≤ requested)."),
+    periodLabel: zod
+      .string()
+      .describe("Human label for the window, e.g. \"Oct '25 – Dec '25\"."),
+    startMonthLabel: zod.string(),
+    endMonthLabel: zod.string(),
+    grossSales: zod.number(),
+    netSalesActual: zod.number().describe("grossSales - reservesActual"),
+    netSalesForecast: zod.number().describe("grossSales - reservesForecast"),
+    reservesActual: zod.number(),
+    reservesForecast: zod.number(),
+    reserveVarianceDollars: zod
+      .number()
+      .describe(
+        "reservesActual - reservesForecast (positive = over-reserved \/ unfavorable to net sales)",
+      ),
+    reserveVariancePct: zod
+      .number()
+      .describe("reserveVarianceDollars as percent of reservesForecast"),
+    gtnPctActual: zod.number().describe("reservesActual \/ grossSales × 100"),
+    gtnPctForecast: zod
+      .number()
+      .describe("reservesForecast \/ grossSales × 100"),
+    gtnDriftBps: zod
+      .number()
+      .describe(
+        "(gtnPctActual - gtnPctForecast) × 100, in basis points (positive = unfavorable price erosion).",
+      ),
+  })
+  .describe(
+    "Leadership KPI snapshot for a selectable trailing window. All dollar fields are sums for the window; percentages are aggregate (sum of reserves over sum of gross), not averages.",
+  );
+
+/**
  * @summary Get 24-month trend data for stacked area chart
  */
 export const GetTrendDataQueryParams = zod.object({

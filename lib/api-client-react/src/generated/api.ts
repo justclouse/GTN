@@ -23,6 +23,7 @@ import type {
   ChannelData,
   DashboardData,
   ErrorResponse,
+  GetPeriodKpisParams,
   GetTrendDataParams,
   HealthStatus,
   HeatmapCell,
@@ -31,6 +32,7 @@ import type {
   ListMonthlyDataParams,
   ListReserveDataParams,
   MonthlyData,
+  PeriodKpis,
   Product,
   QuarterSummary,
   QuarterlyHeatmapCell,
@@ -608,6 +610,100 @@ export function useGetQuarterlyHeatmap<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetQuarterlyHeatmapQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Leadership KPI snapshot for a selectable trailing window (1, 3, 6, 9, or 12 months) with actual-vs-forecast comparisons.
+ */
+export const getGetPeriodKpisUrl = (params?: GetPeriodKpisParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/gtn/period-kpis?${stringifiedParams}`
+    : `/api/gtn/period-kpis`;
+};
+
+export const getPeriodKpis = async (
+  params?: GetPeriodKpisParams,
+  options?: RequestInit,
+): Promise<PeriodKpis> => {
+  return customFetch<PeriodKpis>(getGetPeriodKpisUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetPeriodKpisQueryKey = (params?: GetPeriodKpisParams) => {
+  return [`/api/gtn/period-kpis`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetPeriodKpisQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPeriodKpis>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetPeriodKpisParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getPeriodKpis>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetPeriodKpisQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getPeriodKpis>>> = ({
+    signal,
+  }) => getPeriodKpis(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getPeriodKpis>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetPeriodKpisQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPeriodKpis>>
+>;
+export type GetPeriodKpisQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Leadership KPI snapshot for a selectable trailing window (1, 3, 6, 9, or 12 months) with actual-vs-forecast comparisons.
+ */
+
+export function useGetPeriodKpis<
+  TData = Awaited<ReturnType<typeof getPeriodKpis>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetPeriodKpisParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getPeriodKpis>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetPeriodKpisQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
