@@ -32,6 +32,8 @@ import type {
   ListReserveDataParams,
   MonthlyData,
   Product,
+  QuarterSummary,
+  QuarterlyReview,
   ReserveData,
   ScenarioCommentaryInput,
   ScenarioInput,
@@ -990,6 +992,254 @@ export const useUpdateAlertStatus = <
   TContext
 > => {
   return useMutation(getUpdateAlertStatusMutationOptions(options));
+};
+
+/**
+ * @summary List all quarters with summary status
+ */
+export const getListQuartersUrl = () => {
+  return `/api/quarterly-review/quarters`;
+};
+
+export const listQuarters = async (
+  options?: RequestInit,
+): Promise<QuarterSummary[]> => {
+  return customFetch<QuarterSummary[]>(getListQuartersUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListQuartersQueryKey = () => {
+  return [`/api/quarterly-review/quarters`] as const;
+};
+
+export const getListQuartersQueryOptions = <
+  TData = Awaited<ReturnType<typeof listQuarters>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listQuarters>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListQuartersQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listQuarters>>> = ({
+    signal,
+  }) => listQuarters({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listQuarters>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListQuartersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listQuarters>>
+>;
+export type ListQuartersQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all quarters with summary status
+ */
+
+export function useListQuarters<
+  TData = Awaited<ReturnType<typeof listQuarters>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listQuarters>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListQuartersQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get full quarterly review (current or historical)
+ */
+export const getGetQuarterlyReviewUrl = (quarter: string) => {
+  return `/api/quarterly-review/${quarter}`;
+};
+
+export const getQuarterlyReview = async (
+  quarter: string,
+  options?: RequestInit,
+): Promise<QuarterlyReview> => {
+  return customFetch<QuarterlyReview>(getGetQuarterlyReviewUrl(quarter), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetQuarterlyReviewQueryKey = (quarter: string) => {
+  return [`/api/quarterly-review/${quarter}`] as const;
+};
+
+export const getGetQuarterlyReviewQueryOptions = <
+  TData = Awaited<ReturnType<typeof getQuarterlyReview>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  quarter: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getQuarterlyReview>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetQuarterlyReviewQueryKey(quarter);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getQuarterlyReview>>
+  > = ({ signal }) =>
+    getQuarterlyReview(quarter, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!quarter,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getQuarterlyReview>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetQuarterlyReviewQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getQuarterlyReview>>
+>;
+export type GetQuarterlyReviewQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get full quarterly review (current or historical)
+ */
+
+export function useGetQuarterlyReview<
+  TData = Awaited<ReturnType<typeof getQuarterlyReview>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  quarter: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getQuarterlyReview>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetQuarterlyReviewQueryOptions(quarter, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Approve and record the quarterly reserve decision
+ */
+export const getApproveQuarterlyDecisionUrl = (quarter: string) => {
+  return `/api/quarterly-review/${quarter}/approve`;
+};
+
+export const approveQuarterlyDecision = async (
+  quarter: string,
+  options?: RequestInit,
+): Promise<QuarterlyReview> => {
+  return customFetch<QuarterlyReview>(getApproveQuarterlyDecisionUrl(quarter), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getApproveQuarterlyDecisionMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof approveQuarterlyDecision>>,
+    TError,
+    { quarter: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof approveQuarterlyDecision>>,
+  TError,
+  { quarter: string },
+  TContext
+> => {
+  const mutationKey = ["approveQuarterlyDecision"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof approveQuarterlyDecision>>,
+    { quarter: string }
+  > = (props) => {
+    const { quarter } = props ?? {};
+
+    return approveQuarterlyDecision(quarter, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ApproveQuarterlyDecisionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof approveQuarterlyDecision>>
+>;
+
+export type ApproveQuarterlyDecisionMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Approve and record the quarterly reserve decision
+ */
+export const useApproveQuarterlyDecision = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof approveQuarterlyDecision>>,
+    TError,
+    { quarter: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof approveQuarterlyDecision>>,
+  TError,
+  { quarter: string },
+  TContext
+> => {
+  return useMutation(getApproveQuarterlyDecisionMutationOptions(options));
 };
 
 /**

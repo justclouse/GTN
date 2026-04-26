@@ -82,6 +82,24 @@ export const insertAlertSchema = createInsertSchema(alertsTable).omit({ id: true
 export type InsertAlert = z.infer<typeof insertAlertSchema>;
 export type Alert = typeof alertsTable.$inferSelect;
 
+export const reserveDecisionsTable = pgTable("reserve_decisions", {
+  id: serial("id").primaryKey(),
+  quarter: text("quarter").notNull().unique(), // e.g. "2025-Q4"
+  quarterLabel: text("quarter_label").notNull(), // e.g. "Q4 2025"
+  action: text("action").notNull(), // "INCREASE" | "RELEASE" | "NO_ACTION"
+  totalAdjustmentDollars: real("total_adjustment_dollars").notNull(),
+  netSalesImpactDollars: real("net_sales_impact_dollars").notNull(),
+  rationale: text("rationale").notNull(),
+  status: text("status").notNull().default("PENDING"), // PENDING | APPROVED
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  approvedBy: text("approved_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const insertReserveDecisionSchema = createInsertSchema(reserveDecisionsTable).omit({ id: true, createdAt: true });
+export type InsertReserveDecision = z.infer<typeof insertReserveDecisionSchema>;
+export type ReserveDecision = typeof reserveDecisionsTable.$inferSelect;
+
 export const seededTable = pgTable("seeded", {
   id: serial("id").primaryKey(),
   done: boolean("done").notNull().default(false),

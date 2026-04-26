@@ -5,6 +5,7 @@ import {
   reserveDataTable,
   channelDataTable,
   alertsTable,
+  reserveDecisionsTable,
   seededTable,
 } from "@workspace/db";
 import { eq } from "drizzle-orm";
@@ -403,6 +404,34 @@ export async function seedDatabase(): Promise<void> {
     await db.insert(alertsTable).values(alertsToInsert);
     logger.info({ count: alertsToInsert.length }, "Alerts generated");
   }
+
+  // Pre-seed prior quarter decisions so the user has historical context to navigate
+  await db.delete(reserveDecisionsTable);
+  await db.insert(reserveDecisionsTable).values([
+    {
+      quarter: "2025-Q2",
+      quarterLabel: "Q2 2025",
+      action: "INCREASE",
+      totalAdjustmentDollars: 13_043_414,
+      netSalesImpactDollars: -13_043_414,
+      rationale: "ONCS 340B Chargebacks ran $13.0M over forecast in Jun 2025 driven by 340B covered entity expansion. Booked an additional accrual of $13.0M reducing Q2 net sales by the same amount.",
+      status: "APPROVED",
+      approvedAt: new Date("2025-07-14T16:30:00Z"),
+      approvedBy: "Jane Doe",
+    },
+    {
+      quarter: "2025-Q3",
+      quarterLabel: "Q3 2025",
+      action: "INCREASE",
+      totalAdjustmentDollars: 7_983_217,
+      netSalesImpactDollars: -7_983_217,
+      rationale: "NEUR Medicaid Rebates exceeded forecast by $8.0M in Aug 2025 due to broader state Medicaid utilization. Booked $8.0M increase to Medicaid reserves; net sales lowered by $8.0M for Q3 close.",
+      status: "APPROVED",
+      approvedAt: new Date("2025-10-12T18:15:00Z"),
+      approvedBy: "Jane Doe",
+    },
+  ]);
+  logger.info("Prior quarter decisions seeded");
 
   // Mark as seeded
   await db.delete(seededTable);

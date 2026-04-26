@@ -25,3 +25,25 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - `pnpm --filter @workspace/api-server run dev` — run API server locally
 
 See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
+
+## GTN Reserves AI Co-Pilot (Demo)
+
+Pharma finance gross-to-net reserves monitoring tool. 4 fake drugs (ONCS, CARD, NEUR, IMMU). 24 months of synthetic data (~$10B TTM gross sales). Ages 1-month variances against forecast and surfaces material alerts (>$1M and >5% threshold).
+
+### Pages (artifacts/gtn-copilot)
+- `/` — Dashboard (KPIs, GTN waterfall, alerts heatmap)
+- `/alerts` — Alerts feed list
+- `/alerts/:id` — Variance detail with decomposition + recommendation card + AI narrative
+- `/scenario` — Scenario planner (price/volume/rebate impact modeling) with AI commentary
+- `/quarterly-review` — Portfolio-level quarterly reserve decision (current quarter live, prior quarters historical/approved)
+- `/about` — About / Help
+
+### Quarterly Review Module
+- Aggregates all material alerts within a quarter into a single net action (INCREASE/RELEASE reserves) with rationale.
+- Q4 2025 is the live current quarter (PENDING). Q2 2025 and Q3 2025 are pre-seeded as APPROVED for historical context.
+- Backed by `reserveDecisionsTable` (lib/db/src/schema/gtn.ts). Approval persists via POST /api/quarterly-review/:quarter/approve.
+- Routes: GET /api/quarterly-review/quarters, GET /api/quarterly-review/:quarter, POST /api/quarterly-review/:quarter/approve.
+- Frontend uses Tanstack Query — approve mutation invalidates the quarters list to keep the audit log fresh.
+
+### Re-seeding the demo
+Seeding is gated by the `seeded` table. To force a re-seed: `DELETE FROM seeded;` then restart the api-server workflow.

@@ -277,6 +277,71 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /quarterly-review/quarters:
+    get:
+      operationId: listQuarters
+      tags: [quarterly-review]
+      summary: List all quarters with summary status
+      responses:
+        "200":
+          description: Quarters list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/QuarterSummary"
+
+  /quarterly-review/{quarter}:
+    get:
+      operationId: getQuarterlyReview
+      tags: [quarterly-review]
+      summary: Get full quarterly review (current or historical)
+      parameters:
+        - name: quarter
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Quarterly review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuarterlyReview"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /quarterly-review/{quarter}/approve:
+    post:
+      operationId: approveQuarterlyDecision
+      tags: [quarterly-review]
+      summary: Approve and record the quarterly reserve decision
+      parameters:
+        - name: quarter
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Approved decision
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuarterlyReview"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /scenarios/calculate:
     post:
       operationId: calculateScenario
@@ -737,6 +802,151 @@ components:
         - netSalesForecastPct
         - topDrivers
         - rationale
+
+    QuarterDriver:
+      type: object
+      properties:
+        label:
+          type: string
+        dollars:
+          type: number
+        productCodes:
+          type: array
+          items:
+            type: string
+      required:
+        - label
+        - dollars
+        - productCodes
+
+    QuarterProductBreakdown:
+      type: object
+      properties:
+        productCode:
+          type: string
+        productName:
+          type: string
+        netVarianceDollars:
+          type: number
+        action:
+          type: string
+        alertIds:
+          type: array
+          items:
+            type: integer
+        topReason:
+          type: string
+      required:
+        - productCode
+        - productName
+        - netVarianceDollars
+        - action
+        - alertIds
+        - topReason
+
+    QuarterSummary:
+      type: object
+      properties:
+        quarter:
+          type: string
+        quarterLabel:
+          type: string
+        action:
+          type: string
+        totalAdjustmentDollars:
+          type: number
+        netSalesImpactDollars:
+          type: number
+        status:
+          type: string
+        approvedAt:
+          type: string
+          nullable: true
+        approvedBy:
+          type: string
+          nullable: true
+        alertCount:
+          type: integer
+        isCurrent:
+          type: boolean
+      required:
+        - quarter
+        - quarterLabel
+        - action
+        - totalAdjustmentDollars
+        - netSalesImpactDollars
+        - status
+        - alertCount
+        - isCurrent
+
+    QuarterlyReview:
+      type: object
+      properties:
+        quarter:
+          type: string
+        quarterLabel:
+          type: string
+        isCurrent:
+          type: boolean
+        action:
+          type: string
+        totalAdjustmentDollars:
+          type: number
+        netSalesImpactDollars:
+          type: number
+        grossSalesDollars:
+          type: number
+        totalReservesActualDollars:
+          type: number
+        totalReservesForecastDollars:
+          type: number
+        netSalesActualDollars:
+          type: number
+        netSalesForecastDollars:
+          type: number
+        gtnPctActual:
+          type: number
+        gtnPctForecast:
+          type: number
+        rationale:
+          type: string
+        topDrivers:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuarterDriver"
+        productBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuarterProductBreakdown"
+        status:
+          type: string
+        approvedAt:
+          type: string
+          nullable: true
+        approvedBy:
+          type: string
+          nullable: true
+        alertCount:
+          type: integer
+      required:
+        - quarter
+        - quarterLabel
+        - isCurrent
+        - action
+        - totalAdjustmentDollars
+        - netSalesImpactDollars
+        - grossSalesDollars
+        - totalReservesActualDollars
+        - totalReservesForecastDollars
+        - netSalesActualDollars
+        - netSalesForecastDollars
+        - gtnPctActual
+        - gtnPctForecast
+        - rationale
+        - topDrivers
+        - productBreakdown
+        - status
+        - alertCount
 
     AlertDetail:
       type: object

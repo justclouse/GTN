@@ -7,6 +7,7 @@ import Dashboard from "@/pages/dashboard";
 import Alerts from "@/pages/alerts";
 import VarianceDetail from "@/pages/variance-detail";
 import ScenarioPlanner from "@/pages/scenario-planner";
+import QuarterlyReview from "@/pages/quarterly-review";
 import About from "@/pages/about";
 import NotFound from "@/pages/not-found";
 
@@ -26,6 +27,7 @@ function Router() {
         <Route path="/alerts" component={Alerts} />
         <Route path="/alerts/:id" component={VarianceDetail} />
         <Route path="/scenario" component={ScenarioPlanner} />
+        <Route path="/quarterly-review" component={QuarterlyReview} />
         <Route path="/about" component={About} />
         <Route component={NotFound} />
       </Switch>

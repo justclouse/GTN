@@ -332,6 +332,113 @@ export const UpdateAlertStatusResponse = zod.object({
 });
 
 /**
+ * @summary List all quarters with summary status
+ */
+export const ListQuartersResponseItem = zod.object({
+  quarter: zod.string(),
+  quarterLabel: zod.string(),
+  action: zod.string(),
+  totalAdjustmentDollars: zod.number(),
+  netSalesImpactDollars: zod.number(),
+  status: zod.string(),
+  approvedAt: zod.string().nullish(),
+  approvedBy: zod.string().nullish(),
+  alertCount: zod.number(),
+  isCurrent: zod.boolean(),
+});
+export const ListQuartersResponse = zod.array(ListQuartersResponseItem);
+
+/**
+ * @summary Get full quarterly review (current or historical)
+ */
+export const GetQuarterlyReviewParams = zod.object({
+  quarter: zod.coerce.string(),
+});
+
+export const GetQuarterlyReviewResponse = zod.object({
+  quarter: zod.string(),
+  quarterLabel: zod.string(),
+  isCurrent: zod.boolean(),
+  action: zod.string(),
+  totalAdjustmentDollars: zod.number(),
+  netSalesImpactDollars: zod.number(),
+  grossSalesDollars: zod.number(),
+  totalReservesActualDollars: zod.number(),
+  totalReservesForecastDollars: zod.number(),
+  netSalesActualDollars: zod.number(),
+  netSalesForecastDollars: zod.number(),
+  gtnPctActual: zod.number(),
+  gtnPctForecast: zod.number(),
+  rationale: zod.string(),
+  topDrivers: zod.array(
+    zod.object({
+      label: zod.string(),
+      dollars: zod.number(),
+      productCodes: zod.array(zod.string()),
+    }),
+  ),
+  productBreakdown: zod.array(
+    zod.object({
+      productCode: zod.string(),
+      productName: zod.string(),
+      netVarianceDollars: zod.number(),
+      action: zod.string(),
+      alertIds: zod.array(zod.number()),
+      topReason: zod.string(),
+    }),
+  ),
+  status: zod.string(),
+  approvedAt: zod.string().nullish(),
+  approvedBy: zod.string().nullish(),
+  alertCount: zod.number(),
+});
+
+/**
+ * @summary Approve and record the quarterly reserve decision
+ */
+export const ApproveQuarterlyDecisionParams = zod.object({
+  quarter: zod.coerce.string(),
+});
+
+export const ApproveQuarterlyDecisionResponse = zod.object({
+  quarter: zod.string(),
+  quarterLabel: zod.string(),
+  isCurrent: zod.boolean(),
+  action: zod.string(),
+  totalAdjustmentDollars: zod.number(),
+  netSalesImpactDollars: zod.number(),
+  grossSalesDollars: zod.number(),
+  totalReservesActualDollars: zod.number(),
+  totalReservesForecastDollars: zod.number(),
+  netSalesActualDollars: zod.number(),
+  netSalesForecastDollars: zod.number(),
+  gtnPctActual: zod.number(),
+  gtnPctForecast: zod.number(),
+  rationale: zod.string(),
+  topDrivers: zod.array(
+    zod.object({
+      label: zod.string(),
+      dollars: zod.number(),
+      productCodes: zod.array(zod.string()),
+    }),
+  ),
+  productBreakdown: zod.array(
+    zod.object({
+      productCode: zod.string(),
+      productName: zod.string(),
+      netVarianceDollars: zod.number(),
+      action: zod.string(),
+      alertIds: zod.array(zod.number()),
+      topReason: zod.string(),
+    }),
+  ),
+  status: zod.string(),
+  approvedAt: zod.string().nullish(),
+  approvedBy: zod.string().nullish(),
+  alertCount: zod.number(),
+});
+
+/**
  * @summary Calculate scenario impact
  */
 export const CalculateScenarioBody = zod.object({

@@ -156,6 +156,57 @@ export interface Recommendation {
   rationale: string;
 }
 
+export interface QuarterDriver {
+  label: string;
+  dollars: number;
+  productCodes: string[];
+}
+
+export interface QuarterProductBreakdown {
+  productCode: string;
+  productName: string;
+  netVarianceDollars: number;
+  action: string;
+  alertIds: number[];
+  topReason: string;
+}
+
+export interface QuarterSummary {
+  quarter: string;
+  quarterLabel: string;
+  action: string;
+  totalAdjustmentDollars: number;
+  netSalesImpactDollars: number;
+  status: string;
+  approvedAt?: string | null;
+  approvedBy?: string | null;
+  alertCount: number;
+  isCurrent: boolean;
+}
+
+export interface QuarterlyReview {
+  quarter: string;
+  quarterLabel: string;
+  isCurrent: boolean;
+  action: string;
+  totalAdjustmentDollars: number;
+  netSalesImpactDollars: number;
+  grossSalesDollars: number;
+  totalReservesActualDollars: number;
+  totalReservesForecastDollars: number;
+  netSalesActualDollars: number;
+  netSalesForecastDollars: number;
+  gtnPctActual: number;
+  gtnPctForecast: number;
+  rationale: string;
+  topDrivers: QuarterDriver[];
+  productBreakdown: QuarterProductBreakdown[];
+  status: string;
+  approvedAt?: string | null;
+  approvedBy?: string | null;
+  alertCount: number;
+}
+
 export interface AlertDetail {
   alert: Alert;
   decomposition: VarianceDecomposition;
