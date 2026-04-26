@@ -233,12 +233,6 @@ export default function VarianceDetail() {
     </table>
   </div>
 
-  ${recommendation.driftReason ? `
-  <div class="section">
-    <div class="section-title">Root Cause</div>
-    <div style="border-left:3px solid #6366f1;padding:10px 14px;background:#f5f3ff;border-radius:0 6px 6px 0;font-size:13px;color:#374151;line-height:1.5;">${recommendation.driftReason}</div>
-  </div>` : ""}
-
   <div class="footer">
     <span>GTN Reserves Co-Pilot · Synthetic data for demonstration purposes</span>
     <span>Exported ${new Date().toISOString().replace("T", " ").slice(0, 19)} UTC</span>

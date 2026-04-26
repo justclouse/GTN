@@ -56,7 +56,6 @@ import {
   ClipboardList,
   Mail,
   Minus,
-  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -164,6 +163,7 @@ export default function QuarterlyReview() {
   const { data: quarters, isLoading: quartersLoading, isError: quartersError } = useListQuarters();
   const [selectedQuarter, setSelectedQuarter] = useState<string | null>(null);
   const [drill, setDrill] = useState<DrillSheet>(null);
+  const [emailSheetOpen, setEmailSheetOpen] = useState(false);
 
   useEffect(() => {
     if (!selectedQuarter && quarters && quarters.length > 0) {
@@ -757,16 +757,18 @@ export default function QuarterlyReview() {
                       </a>
                     </Button>
                   )}
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled
-                    className="gap-1.5"
-                    data-testid="button-memo-draft"
-                  >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Generate Memo Draft
-                  </Button>
+                  {isApproved && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setEmailSheetOpen(true)}
+                      className="gap-1.5"
+                      data-testid="button-view-approval-email"
+                    >
+                      <Mail className="h-3.5 w-3.5" />
+                      View Approval Email
+                    </Button>
+                  )}
                   {review.isCurrent &&
                     review.status !== "APPROVED" &&
                     !isNoAction && (
@@ -863,6 +865,15 @@ export default function QuarterlyReview() {
           setLocation(`/alerts/${id}`);
         }}
       />
+
+      {/* Approval email thread sheet */}
+      {review && isApproved && (
+        <ApprovalEmailSheet
+          open={emailSheetOpen}
+          onClose={() => setEmailSheetOpen(false)}
+          review={review}
+        />
+      )}
     </div>
   );
 }
@@ -1216,6 +1227,195 @@ function DrillInSheet({
               )}
             </div>
           )}
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+// ────────────────────────────────────────────────────────────────────────
+// ApprovalEmailSheet — seeded email thread for already-approved quarters.
+// Shows the original "request for approval" sent by the FP&A Co-Pilot ~2
+// business days before approvedAt, followed by the approver's reply at
+// approvedAt. Both messages are reconstructed from the review payload so
+// they always reflect the actual booked decision.
+// ────────────────────────────────────────────────────────────────────────
+
+function ApprovalEmailSheet({
+  open,
+  onClose,
+  review,
+}: {
+  open: boolean;
+  onClose: () => void;
+  review: any;
+}) {
+  const action =
+    review.action === "INCREASE"
+      ? "INCREASE"
+      : review.action === "RELEASE"
+        ? "RELEASE"
+        : "NO CHANGE";
+
+  const approvedDate = review.approvedAt ? new Date(review.approvedAt) : null;
+  // Request was sent ~2 calendar days before the approval was booked.
+  const requestedDate = approvedDate
+    ? new Date(approvedDate.getTime() - 2 * 24 * 60 * 60 * 1000)
+    : null;
+
+  const approverName: string = review.approvedBy ?? "Approver";
+  const approverEmail = `${approverName.toLowerCase().replace(/[^a-z]+/g, ".")}@gtnpharma.com`;
+  const senderEmail = "fpa-copilot@gtnpharma.com";
+
+  const subject = `Approval needed: GTN Reserve Adjustment — ${review.quarterLabel} — ${action} ${formatDollars(review.totalAdjustmentDollars)}`;
+
+  const topDriverLines: string[] = (review.topDrivers ?? [])
+    .slice(0, 3)
+    .map(
+      (d: { label: string; dollars: number }, i: number) =>
+        `  ${i + 1}. ${d.label}: ${d.dollars >= 0 ? "+" : "−"}${formatDollars(Math.abs(d.dollars))}`
+    );
+
+  const requestBody = [
+    `Hi ${approverName.split(" ")[0] ?? approverName},`,
+    ``,
+    `Requesting your approval to book the recommended GTN reserve adjustment for ${review.quarterLabel}.`,
+    ``,
+    `RECOMMENDED ACTION`,
+    `  ${action} ${formatDollars(review.totalAdjustmentDollars)}`,
+    `  Net Sales impact: ${review.netSalesImpactDollars >= 0 ? "+" : "−"}${formatDollars(Math.abs(review.netSalesImpactDollars))}`,
+    ``,
+    `QUARTER SUMMARY`,
+    `  Gross Sales: ${formatDollars(review.grossSalesDollars)}`,
+    `  Reserves (Forecast): ${formatDollars(review.totalReservesForecastDollars)} (${formatPercent(review.gtnPctForecast)} GTN)`,
+    `  Reserves (Actual):   ${formatDollars(review.totalReservesActualDollars)} (${formatPercent(review.gtnPctActual)} GTN)`,
+    ``,
+    topDriverLines.length ? `TOP DRIVERS\n${topDriverLines.join("\n")}` : "",
+    ``,
+    `RATIONALE`,
+    `  ${review.rationale}`,
+    ``,
+    `Reply APPROVED to book, or open the dashboard to approve directly.`,
+    ``,
+    `— GTN Reserves Co-Pilot`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const replyBody = [
+    `Approved.`,
+    ``,
+    `Numbers tie to the close pack. Please book.`,
+    ``,
+    `${approverName}`,
+  ].join("\n");
+
+  const fmtDateTime = (d: Date | null) =>
+    d
+      ? d.toLocaleString(undefined, {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        })
+      : "—";
+
+  return (
+    <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
+      <SheetContent
+        side="right"
+        className="w-full sm:max-w-2xl overflow-y-auto"
+        data-testid="sheet-approval-email"
+      >
+        <SheetHeader>
+          <SheetTitle className="flex items-center gap-2">
+            <Mail className="h-4 w-4" />
+            Approval Email Thread
+          </SheetTitle>
+          <SheetDescription>
+            Reconstructed from the booked decision for {review.quarterLabel}.
+          </SheetDescription>
+        </SheetHeader>
+
+        <div className="mt-6 space-y-4">
+          {/* Original request */}
+          <div
+            className="rounded-md border border-border bg-card"
+            data-testid="email-request"
+          >
+            <div className="border-b border-border p-3 space-y-1">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="text-xs font-mono text-muted-foreground">
+                  {fmtDateTime(requestedDate)}
+                </div>
+                <Badge variant="outline" className="text-[10px]">
+                  Sent
+                </Badge>
+              </div>
+              <div className="text-sm">
+                <span className="text-muted-foreground">From: </span>
+                <span className="font-medium">FP&amp;A Co-Pilot</span>{" "}
+                <span className="text-muted-foreground">&lt;{senderEmail}&gt;</span>
+              </div>
+              <div className="text-sm">
+                <span className="text-muted-foreground">To: </span>
+                <span className="font-medium">{approverName}</span>{" "}
+                <span className="text-muted-foreground">&lt;{approverEmail}&gt;</span>
+              </div>
+              <div className="text-sm">
+                <span className="text-muted-foreground">Subject: </span>
+                <span className="font-medium">{subject}</span>
+              </div>
+            </div>
+            <pre className="p-3 text-xs whitespace-pre-wrap font-mono leading-relaxed text-foreground/90">
+              {requestBody}
+            </pre>
+          </div>
+
+          {/* Approval reply */}
+          <div
+            className="rounded-md border border-success/40 bg-success/5"
+            data-testid="email-reply"
+          >
+            <div className="border-b border-success/30 p-3 space-y-1">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="text-xs font-mono text-muted-foreground">
+                  {fmtDateTime(approvedDate)}
+                </div>
+                <Badge
+                  variant="outline"
+                  className="text-[10px] border-success/40 text-success"
+                >
+                  <CheckCircle2 className="h-3 w-3 mr-1" />
+                  Approved
+                </Badge>
+              </div>
+              <div className="text-sm">
+                <span className="text-muted-foreground">From: </span>
+                <span className="font-medium">{approverName}</span>{" "}
+                <span className="text-muted-foreground">&lt;{approverEmail}&gt;</span>
+              </div>
+              <div className="text-sm">
+                <span className="text-muted-foreground">To: </span>
+                <span className="font-medium">FP&amp;A Co-Pilot</span>{" "}
+                <span className="text-muted-foreground">&lt;{senderEmail}&gt;</span>
+              </div>
+              <div className="text-sm">
+                <span className="text-muted-foreground">Subject: </span>
+                <span className="font-medium">Re: {subject}</span>
+              </div>
+            </div>
+            <pre className="p-3 text-xs whitespace-pre-wrap font-mono leading-relaxed text-foreground/90">
+              {replyBody}
+            </pre>
+          </div>
+
+          <p className="text-[10px] text-muted-foreground italic">
+            This thread is reconstructed from the booked decision for audit
+            display only. The original message was sent via your mail client.
+          </p>
         </div>
       </SheetContent>
     </Sheet>
