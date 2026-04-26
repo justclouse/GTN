@@ -145,6 +145,7 @@ router.get("/alerts", async (req, res): Promise<void> => {
     eventType: a.eventType ?? null,
     eventDescription: a.eventDescription ?? null,
     rateChangeReason: a.rateChangeReason ?? null,
+    rateDriftType: a.rateDriftType ?? null,
   }));
 
   res.json(result);
@@ -234,6 +235,7 @@ router.get("/alerts/:id", async (req, res): Promise<void> => {
       eventType: alert.eventType ?? null,
       eventDescription: alert.eventDescription ?? null,
       rateChangeReason: alert.rateChangeReason ?? null,
+      rateDriftType: alert.rateDriftType ?? null,
     },
     decomposition,
     channelBreakdown,
@@ -276,6 +278,7 @@ router.patch("/alerts/:id/status", async (req, res): Promise<void> => {
     eventType: updated.eventType ?? null,
     eventDescription: updated.eventDescription ?? null,
     rateChangeReason: updated.rateChangeReason ?? null,
+    rateDriftType: updated.rateDriftType ?? null,
   });
 });
 

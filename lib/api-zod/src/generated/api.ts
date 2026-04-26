@@ -53,7 +53,21 @@ export const GetDashboardResponse = zod.object({
         .string()
         .nullable()
         .describe(
-          "One-line explanation of the policy or contract-strategy change that drove the reserve rate to deviate from forecast (e.g. PBM tier change, 340B CE expansion, FDA label expansion).",
+          "Product-specific one-line explanation of the policy or contract-strategy change that drove the reserve rate to deviate from forecast (e.g. PBM tier change for CARD, 340B CE expansion for ONCS, FDA label expansion for NEUR).",
+        ),
+      rateDriftType: zod
+        .union([
+          zod.literal("STATUTORY"),
+          zod.literal("CONTRACT"),
+          zod.literal("PROGRAM"),
+          zod.literal("METHODOLOGY"),
+          zod.literal("MIX"),
+          zod.literal("UTILIZATION"),
+          zod.literal(null),
+        ])
+        .nullable()
+        .describe(
+          "Categorization of the rate drift. STATUTORY=law\/regulator-driven (HRSA, §1927 Best Price, URA recalc); CONTRACT=negotiated commercial change (PBM tier, GPO, payer); PROGRAM=in-house program redesign (copay, hub, PAP); METHODOLOGY=forecast\/accrual bias unwinding; MIX=channel\/segment mix shift; UTILIZATION=claim\/utilization true-up. Null when the alert is not rate-driven.",
         ),
     }),
   ),
@@ -226,7 +240,21 @@ export const ListAlertsResponseItem = zod.object({
     .string()
     .nullable()
     .describe(
-      "One-line explanation of the policy or contract-strategy change that drove the reserve rate to deviate from forecast (e.g. PBM tier change, 340B CE expansion, FDA label expansion).",
+      "Product-specific one-line explanation of the policy or contract-strategy change that drove the reserve rate to deviate from forecast (e.g. PBM tier change for CARD, 340B CE expansion for ONCS, FDA label expansion for NEUR).",
+    ),
+  rateDriftType: zod
+    .union([
+      zod.literal("STATUTORY"),
+      zod.literal("CONTRACT"),
+      zod.literal("PROGRAM"),
+      zod.literal("METHODOLOGY"),
+      zod.literal("MIX"),
+      zod.literal("UTILIZATION"),
+      zod.literal(null),
+    ])
+    .nullable()
+    .describe(
+      "Categorization of the rate drift. STATUTORY=law\/regulator-driven (HRSA, §1927 Best Price, URA recalc); CONTRACT=negotiated commercial change (PBM tier, GPO, payer); PROGRAM=in-house program redesign (copay, hub, PAP); METHODOLOGY=forecast\/accrual bias unwinding; MIX=channel\/segment mix shift; UTILIZATION=claim\/utilization true-up. Null when the alert is not rate-driven.",
     ),
 });
 export const ListAlertsResponse = zod.array(ListAlertsResponseItem);
@@ -258,7 +286,21 @@ export const GetAlertResponse = zod.object({
       .string()
       .nullable()
       .describe(
-        "One-line explanation of the policy or contract-strategy change that drove the reserve rate to deviate from forecast (e.g. PBM tier change, 340B CE expansion, FDA label expansion).",
+        "Product-specific one-line explanation of the policy or contract-strategy change that drove the reserve rate to deviate from forecast (e.g. PBM tier change for CARD, 340B CE expansion for ONCS, FDA label expansion for NEUR).",
+      ),
+    rateDriftType: zod
+      .union([
+        zod.literal("STATUTORY"),
+        zod.literal("CONTRACT"),
+        zod.literal("PROGRAM"),
+        zod.literal("METHODOLOGY"),
+        zod.literal("MIX"),
+        zod.literal("UTILIZATION"),
+        zod.literal(null),
+      ])
+      .nullable()
+      .describe(
+        "Categorization of the rate drift. STATUTORY=law\/regulator-driven (HRSA, §1927 Best Price, URA recalc); CONTRACT=negotiated commercial change (PBM tier, GPO, payer); PROGRAM=in-house program redesign (copay, hub, PAP); METHODOLOGY=forecast\/accrual bias unwinding; MIX=channel\/segment mix shift; UTILIZATION=claim\/utilization true-up. Null when the alert is not rate-driven.",
       ),
   }),
   decomposition: zod.object({
@@ -351,7 +393,21 @@ export const UpdateAlertStatusResponse = zod.object({
     .string()
     .nullable()
     .describe(
-      "One-line explanation of the policy or contract-strategy change that drove the reserve rate to deviate from forecast (e.g. PBM tier change, 340B CE expansion, FDA label expansion).",
+      "Product-specific one-line explanation of the policy or contract-strategy change that drove the reserve rate to deviate from forecast (e.g. PBM tier change for CARD, 340B CE expansion for ONCS, FDA label expansion for NEUR).",
+    ),
+  rateDriftType: zod
+    .union([
+      zod.literal("STATUTORY"),
+      zod.literal("CONTRACT"),
+      zod.literal("PROGRAM"),
+      zod.literal("METHODOLOGY"),
+      zod.literal("MIX"),
+      zod.literal("UTILIZATION"),
+      zod.literal(null),
+    ])
+    .nullable()
+    .describe(
+      "Categorization of the rate drift. STATUTORY=law\/regulator-driven (HRSA, §1927 Best Price, URA recalc); CONTRACT=negotiated commercial change (PBM tier, GPO, payer); PROGRAM=in-house program redesign (copay, hub, PAP); METHODOLOGY=forecast\/accrual bias unwinding; MIX=channel\/segment mix shift; UTILIZATION=claim\/utilization true-up. Null when the alert is not rate-driven.",
     ),
 });
 
@@ -396,6 +452,17 @@ export const GetQuarterlyReviewResponse = zod.object({
   rationale: zod.string(),
   topDrivers: zod.array(
     zod.object({
+      key: zod
+        .enum([
+          "volumeEffect",
+          "priceEffect",
+          "channelMixEffect",
+          "rateEffect",
+          "timingEffect",
+        ])
+        .describe(
+          "Stable machine identifier for the driver — clients should gate behavior (e.g. showing rate-change reasons) on this rather than the human-readable `label`.",
+        ),
       label: zod.string(),
       dollars: zod.number(),
       productCodes: zod.array(zod.string()),
@@ -413,7 +480,21 @@ export const GetQuarterlyReviewResponse = zod.object({
                 .string()
                 .nullable()
                 .describe(
-                  "Why the reserve rate deviated — surfaced on the Reserve rate change driver drill-in. Null for non-rate-driven alerts.",
+                  "Product-specific reason the reserve rate deviated — surfaced on the Reserve rate change driver drill-in. Null on non-rate driver contributions and on alerts that aren't rate-driven.",
+                ),
+              rateDriftType: zod
+                .union([
+                  zod.literal("STATUTORY"),
+                  zod.literal("CONTRACT"),
+                  zod.literal("PROGRAM"),
+                  zod.literal("METHODOLOGY"),
+                  zod.literal("MIX"),
+                  zod.literal("UTILIZATION"),
+                  zod.literal(null),
+                ])
+                .nullable()
+                .describe(
+                  "Categorization of the rate drift on this contribution. Same enum as Alert.rateDriftType. Null on non-rate driver contributions and on alerts that aren't rate-driven.",
                 ),
             })
             .describe(
@@ -498,7 +579,21 @@ export const GetQuarterlyReviewResponse = zod.object({
         .string()
         .nullable()
         .describe(
-          "One-line policy \/ contract-strategy reason the reserve rate deviated.",
+          "Product-specific one-line policy \/ contract-strategy reason the reserve rate deviated.",
+        ),
+      rateDriftType: zod
+        .union([
+          zod.literal("STATUTORY"),
+          zod.literal("CONTRACT"),
+          zod.literal("PROGRAM"),
+          zod.literal("METHODOLOGY"),
+          zod.literal("MIX"),
+          zod.literal("UTILIZATION"),
+          zod.literal(null),
+        ])
+        .nullable()
+        .describe(
+          "Categorization of the rate drift — same enum as Alert.rateDriftType.",
         ),
     }),
   ),
@@ -532,6 +627,17 @@ export const ApproveQuarterlyDecisionResponse = zod.object({
   rationale: zod.string(),
   topDrivers: zod.array(
     zod.object({
+      key: zod
+        .enum([
+          "volumeEffect",
+          "priceEffect",
+          "channelMixEffect",
+          "rateEffect",
+          "timingEffect",
+        ])
+        .describe(
+          "Stable machine identifier for the driver — clients should gate behavior (e.g. showing rate-change reasons) on this rather than the human-readable `label`.",
+        ),
       label: zod.string(),
       dollars: zod.number(),
       productCodes: zod.array(zod.string()),
@@ -549,7 +655,21 @@ export const ApproveQuarterlyDecisionResponse = zod.object({
                 .string()
                 .nullable()
                 .describe(
-                  "Why the reserve rate deviated — surfaced on the Reserve rate change driver drill-in. Null for non-rate-driven alerts.",
+                  "Product-specific reason the reserve rate deviated — surfaced on the Reserve rate change driver drill-in. Null on non-rate driver contributions and on alerts that aren't rate-driven.",
+                ),
+              rateDriftType: zod
+                .union([
+                  zod.literal("STATUTORY"),
+                  zod.literal("CONTRACT"),
+                  zod.literal("PROGRAM"),
+                  zod.literal("METHODOLOGY"),
+                  zod.literal("MIX"),
+                  zod.literal("UTILIZATION"),
+                  zod.literal(null),
+                ])
+                .nullable()
+                .describe(
+                  "Categorization of the rate drift on this contribution. Same enum as Alert.rateDriftType. Null on non-rate driver contributions and on alerts that aren't rate-driven.",
                 ),
             })
             .describe(
@@ -634,7 +754,21 @@ export const ApproveQuarterlyDecisionResponse = zod.object({
         .string()
         .nullable()
         .describe(
-          "One-line policy \/ contract-strategy reason the reserve rate deviated.",
+          "Product-specific one-line policy \/ contract-strategy reason the reserve rate deviated.",
+        ),
+      rateDriftType: zod
+        .union([
+          zod.literal("STATUTORY"),
+          zod.literal("CONTRACT"),
+          zod.literal("PROGRAM"),
+          zod.literal("METHODOLOGY"),
+          zod.literal("MIX"),
+          zod.literal("UTILIZATION"),
+          zod.literal(null),
+        ])
+        .nullable()
+        .describe(
+          "Categorization of the rate drift — same enum as Alert.rateDriftType.",
         ),
     }),
   ),

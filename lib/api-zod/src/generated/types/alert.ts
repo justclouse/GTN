@@ -5,6 +5,7 @@
  * GTN Reserves AI Co-Pilot API
  * OpenAPI spec version: 0.1.0
  */
+import type { AlertRateDriftType } from "./alertRateDriftType";
 
 export interface Alert {
   id: number;
@@ -24,8 +25,13 @@ export interface Alert {
   /** @nullable */
   eventDescription: string | null;
   /**
-   * One-line explanation of the policy or contract-strategy change that drove the reserve rate to deviate from forecast (e.g. PBM tier change, 340B CE expansion, FDA label expansion).
+   * Product-specific one-line explanation of the policy or contract-strategy change that drove the reserve rate to deviate from forecast (e.g. PBM tier change for CARD, 340B CE expansion for ONCS, FDA label expansion for NEUR).
    * @nullable
    */
   rateChangeReason: string | null;
+  /**
+   * Categorization of the rate drift. STATUTORY=law/regulator-driven (HRSA, §1927 Best Price, URA recalc); CONTRACT=negotiated commercial change (PBM tier, GPO, payer); PROGRAM=in-house program redesign (copay, hub, PAP); METHODOLOGY=forecast/accrual bias unwinding; MIX=channel/segment mix shift; UTILIZATION=claim/utilization true-up. Null when the alert is not rate-driven.
+   * @nullable
+   */
+  rateDriftType: AlertRateDriftType;
 }

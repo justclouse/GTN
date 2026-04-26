@@ -6,8 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { QuarterDriverContribution } from "./quarterDriverContribution";
+import type { QuarterDriverKey } from "./quarterDriverKey";
 
 export interface QuarterDriver {
+  /** Stable machine identifier for the driver — clients should gate behavior (e.g. showing rate-change reasons) on this rather than the human-readable `label`. */
+  key: QuarterDriverKey;
   label: string;
   dollars: number;
   productCodes: string[];

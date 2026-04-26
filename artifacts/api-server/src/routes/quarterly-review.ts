@@ -130,6 +130,7 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
     monthLabel: string;
     dollars: number;
     rateChangeReason: string | null;
+    rateDriftType: string | null;
   };
   const driverTotals: Partial<Record<keyof VarianceDecomposition, {
     dollars: number;
@@ -159,10 +160,11 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
         reserveCategory: a.reserveCategory,
         monthLabel: a.monthLabel,
         dollars: v,
-        // Only the rate driver carries the rate-change reason — other drivers
-        // (volume, price, channel mix, timing) shouldn't surface a "why the
-        // rate moved" caption on their contributions.
+        // Only the rate driver carries the rate-change reason / drift type —
+        // other drivers (volume, price, channel mix, timing) shouldn't surface
+        // a "why the rate moved" caption on their contributions.
         rateChangeReason: k === "rateEffect" ? a.rateChangeReason ?? null : null,
+        rateDriftType: k === "rateEffect" ? a.rateDriftType ?? null : null,
       });
     });
 
@@ -340,6 +342,7 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
     variancePct: a.variancePct,
     severity: a.severity,
     rateChangeReason: a.rateChangeReason ?? null,
+    rateDriftType: a.rateDriftType ?? null,
   }));
 
   // Determine current/historical — current quarter = quarter containing the latest month with data

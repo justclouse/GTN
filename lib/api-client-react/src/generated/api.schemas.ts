@@ -95,6 +95,23 @@ export interface DashboardKPI {
   netSalesYoYDelta: number;
 }
 
+/**
+ * Categorization of the rate drift. STATUTORY=law/regulator-driven (HRSA, §1927 Best Price, URA recalc); CONTRACT=negotiated commercial change (PBM tier, GPO, payer); PROGRAM=in-house program redesign (copay, hub, PAP); METHODOLOGY=forecast/accrual bias unwinding; MIX=channel/segment mix shift; UTILIZATION=claim/utilization true-up. Null when the alert is not rate-driven.
+ * @nullable
+ */
+export type AlertRateDriftType =
+  | (typeof AlertRateDriftType)[keyof typeof AlertRateDriftType]
+  | null;
+
+export const AlertRateDriftType = {
+  STATUTORY: "STATUTORY",
+  CONTRACT: "CONTRACT",
+  PROGRAM: "PROGRAM",
+  METHODOLOGY: "METHODOLOGY",
+  MIX: "MIX",
+  UTILIZATION: "UTILIZATION",
+} as const;
+
 export interface Alert {
   id: number;
   productCode: string;
@@ -113,10 +130,15 @@ export interface Alert {
   /** @nullable */
   eventDescription: string | null;
   /**
-   * One-line explanation of the policy or contract-strategy change that drove the reserve rate to deviate from forecast (e.g. PBM tier change, 340B CE expansion, FDA label expansion).
+   * Product-specific one-line explanation of the policy or contract-strategy change that drove the reserve rate to deviate from forecast (e.g. PBM tier change for CARD, 340B CE expansion for ONCS, FDA label expansion for NEUR).
    * @nullable
    */
   rateChangeReason: string | null;
+  /**
+   * Categorization of the rate drift. STATUTORY=law/regulator-driven (HRSA, §1927 Best Price, URA recalc); CONTRACT=negotiated commercial change (PBM tier, GPO, payer); PROGRAM=in-house program redesign (copay, hub, PAP); METHODOLOGY=forecast/accrual bias unwinding; MIX=channel/segment mix shift; UTILIZATION=claim/utilization true-up. Null when the alert is not rate-driven.
+   * @nullable
+   */
+  rateDriftType: AlertRateDriftType;
 }
 
 export interface DashboardData {
@@ -162,6 +184,23 @@ export interface Recommendation {
 }
 
 /**
+ * Categorization of the rate drift on this contribution. Same enum as Alert.rateDriftType. Null on non-rate driver contributions and on alerts that aren't rate-driven.
+ * @nullable
+ */
+export type QuarterDriverContributionRateDriftType =
+  | (typeof QuarterDriverContributionRateDriftType)[keyof typeof QuarterDriverContributionRateDriftType]
+  | null;
+
+export const QuarterDriverContributionRateDriftType = {
+  STATUTORY: "STATUTORY",
+  CONTRACT: "CONTRACT",
+  PROGRAM: "PROGRAM",
+  METHODOLOGY: "METHODOLOGY",
+  MIX: "MIX",
+  UTILIZATION: "UTILIZATION",
+} as const;
+
+/**
  * One alert's signed dollar contribution to a top portfolio driver.
  */
 export interface QuarterDriverContribution {
@@ -172,13 +211,34 @@ export interface QuarterDriverContribution {
   monthLabel: string;
   dollars: number;
   /**
-   * Why the reserve rate deviated — surfaced on the Reserve rate change driver drill-in. Null for non-rate-driven alerts.
+   * Product-specific reason the reserve rate deviated — surfaced on the Reserve rate change driver drill-in. Null on non-rate driver contributions and on alerts that aren't rate-driven.
    * @nullable
    */
   rateChangeReason: string | null;
+  /**
+   * Categorization of the rate drift on this contribution. Same enum as Alert.rateDriftType. Null on non-rate driver contributions and on alerts that aren't rate-driven.
+   * @nullable
+   */
+  rateDriftType: QuarterDriverContributionRateDriftType;
 }
 
+/**
+ * Stable machine identifier for the driver — clients should gate behavior (e.g. showing rate-change reasons) on this rather than the human-readable `label`.
+ */
+export type QuarterDriverKey =
+  (typeof QuarterDriverKey)[keyof typeof QuarterDriverKey];
+
+export const QuarterDriverKey = {
+  volumeEffect: "volumeEffect",
+  priceEffect: "priceEffect",
+  channelMixEffect: "channelMixEffect",
+  rateEffect: "rateEffect",
+  timingEffect: "timingEffect",
+} as const;
+
 export interface QuarterDriver {
+  /** Stable machine identifier for the driver — clients should gate behavior (e.g. showing rate-change reasons) on this rather than the human-readable `label`. */
+  key: QuarterDriverKey;
   label: string;
   dollars: number;
   productCodes: string[];
@@ -255,6 +315,23 @@ export interface QuarterCategoryBreakdown {
   productRows: QuarterCategoryProductRow[];
 }
 
+/**
+ * Categorization of the rate drift — same enum as Alert.rateDriftType.
+ * @nullable
+ */
+export type QuarterAlertSummaryRateDriftType =
+  | (typeof QuarterAlertSummaryRateDriftType)[keyof typeof QuarterAlertSummaryRateDriftType]
+  | null;
+
+export const QuarterAlertSummaryRateDriftType = {
+  STATUTORY: "STATUTORY",
+  CONTRACT: "CONTRACT",
+  PROGRAM: "PROGRAM",
+  METHODOLOGY: "METHODOLOGY",
+  MIX: "MIX",
+  UTILIZATION: "UTILIZATION",
+} as const;
+
 export interface QuarterAlertSummary {
   id: number;
   productCode: string;
@@ -265,10 +342,15 @@ export interface QuarterAlertSummary {
   variancePct: number;
   severity: string;
   /**
-   * One-line policy / contract-strategy reason the reserve rate deviated.
+   * Product-specific one-line policy / contract-strategy reason the reserve rate deviated.
    * @nullable
    */
   rateChangeReason: string | null;
+  /**
+   * Categorization of the rate drift — same enum as Alert.rateDriftType.
+   * @nullable
+   */
+  rateDriftType: QuarterAlertSummaryRateDriftType;
 }
 
 export type QuarterSummaryAction =

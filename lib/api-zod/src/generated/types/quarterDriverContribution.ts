@@ -5,6 +5,7 @@
  * GTN Reserves AI Co-Pilot API
  * OpenAPI spec version: 0.1.0
  */
+import type { QuarterDriverContributionRateDriftType } from "./quarterDriverContributionRateDriftType";
 
 /**
  * One alert's signed dollar contribution to a top portfolio driver.
@@ -17,8 +18,13 @@ export interface QuarterDriverContribution {
   monthLabel: string;
   dollars: number;
   /**
-   * Why the reserve rate deviated — surfaced on the Reserve rate change driver drill-in. Null for non-rate-driven alerts.
+   * Product-specific reason the reserve rate deviated — surfaced on the Reserve rate change driver drill-in. Null on non-rate driver contributions and on alerts that aren't rate-driven.
    * @nullable
    */
   rateChangeReason: string | null;
+  /**
+   * Categorization of the rate drift on this contribution. Same enum as Alert.rateDriftType. Null on non-rate driver contributions and on alerts that aren't rate-driven.
+   * @nullable
+   */
+  rateDriftType: QuarterDriverContributionRateDriftType;
 }

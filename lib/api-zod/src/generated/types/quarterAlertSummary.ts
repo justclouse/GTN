@@ -5,6 +5,7 @@
  * GTN Reserves AI Co-Pilot API
  * OpenAPI spec version: 0.1.0
  */
+import type { QuarterAlertSummaryRateDriftType } from "./quarterAlertSummaryRateDriftType";
 
 export interface QuarterAlertSummary {
   id: number;
@@ -16,8 +17,13 @@ export interface QuarterAlertSummary {
   variancePct: number;
   severity: string;
   /**
-   * One-line policy / contract-strategy reason the reserve rate deviated.
+   * Product-specific one-line policy / contract-strategy reason the reserve rate deviated.
    * @nullable
    */
   rateChangeReason: string | null;
+  /**
+   * Categorization of the rate drift — same enum as Alert.rateDriftType.
+   * @nullable
+   */
+  rateDriftType: QuarterAlertSummaryRateDriftType;
 }

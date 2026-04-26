@@ -111,6 +111,7 @@ router.get("/gtn/dashboard", async (req, res): Promise<void> => {
     eventType: a.eventType ?? null,
     eventDescription: a.eventDescription ?? null,
     rateChangeReason: a.rateChangeReason ?? null,
+    rateDriftType: a.rateDriftType ?? null,
   }));
 
   // Trend data (all 24 months, portfolio-level)

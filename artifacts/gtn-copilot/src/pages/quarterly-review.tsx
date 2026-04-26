@@ -98,6 +98,32 @@ function ActionPill({ action }: { action: string }) {
   );
 }
 
+// Categorizes the type of rate drift on a contribution. Same enum as the
+// `rateDriftType` field on the alert / driver-contribution API responses.
+const RATE_DRIFT_META: Record<string, { label: string; cls: string }> = {
+  STATUTORY:    { label: "Statutory",      cls: "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30" },
+  CONTRACT:     { label: "Contract",       cls: "bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/30" },
+  PROGRAM:      { label: "Program design", cls: "bg-violet-500/10 text-violet-700 dark:text-violet-300 border-violet-500/30" },
+  METHODOLOGY:  { label: "Methodology",    cls: "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30" },
+  MIX:          { label: "Mix shift",      cls: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 border-cyan-500/30" },
+  UTILIZATION:  { label: "Utilization",    cls: "bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/30" },
+};
+
+function RateDriftBadge({ type }: { type: string }) {
+  const meta = RATE_DRIFT_META[type] ?? { label: type, cls: "bg-muted text-muted-foreground border-border" };
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center px-1.5 py-0.5 rounded border text-[9px] font-mono uppercase tracking-wider leading-none",
+        meta.cls,
+      )}
+      data-testid={`rate-drift-badge-${type}`}
+    >
+      {meta.label}
+    </span>
+  );
+}
+
 function VarianceCell({ dollars }: { dollars: number }) {
   return (
     <span
@@ -964,7 +990,9 @@ function DrillInSheet({
               ) : (
                 <div className="space-y-2">
                   {(drill.row.contributions ?? []).map((c) => {
-                    const isRateDriver = drill.row.label === "Reserve rate change";
+                    // Gate on the stable machine key — the human-readable label can
+                    // change without breaking display logic.
+                    const isRateDriver = drill.row.key === "rateEffect";
                     const showReason = isRateDriver && !!c.rateChangeReason;
                     return (
                       <button
@@ -989,13 +1017,20 @@ function DrillInSheet({
                         </div>
                         {showReason && (
                           <div
-                            className="mt-2 text-[11px] leading-snug text-foreground/80 border-l-2 border-primary/40 pl-2"
+                            className="mt-2 border-l-2 border-primary/40 pl-2"
                             data-testid={`drill-driver-reason-${c.alertId}`}
                           >
-                            <span className="text-[9px] uppercase tracking-wider text-muted-foreground font-mono mr-1">
-                              Why the rate moved:
-                            </span>
-                            {c.rateChangeReason}
+                            <div className="flex items-center gap-1.5 mb-1">
+                              <span className="text-[9px] uppercase tracking-wider text-muted-foreground font-mono">
+                                Why {c.productCode}'s rate moved:
+                              </span>
+                              {c.rateDriftType && (
+                                <RateDriftBadge type={c.rateDriftType} />
+                              )}
+                            </div>
+                            <div className="text-[11px] leading-snug text-foreground/80">
+                              {c.rateChangeReason}
+                            </div>
                           </div>
                         )}
                       </button>
@@ -1004,8 +1039,8 @@ function DrillInSheet({
                 </div>
               )}
               <p className="text-[10px] text-muted-foreground mt-2 italic">
-                {drill.row.label === "Reserve rate change"
-                  ? "Each row shows the signed rate-change impact and the policy or contract change that drove it. Click to open the variance decomposition."
+                {drill.row.key === "rateEffect"
+                  ? "Each row shows the signed rate-change impact and the product-specific policy or contract change that drove it. Click to open the variance decomposition."
                   : "Each row is one alert's signed effect on this driver — they sum to the net effect above. Click to open the variance decomposition."}
               </p>
             </div>

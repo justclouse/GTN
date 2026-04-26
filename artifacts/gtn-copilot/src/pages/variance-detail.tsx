@@ -21,6 +21,31 @@ import { cn } from "@/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 
+// Mirrors the rateDriftType enum on the API.
+const RATE_DRIFT_META: Record<string, { label: string; cls: string }> = {
+  STATUTORY:    { label: "Statutory",      cls: "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30" },
+  CONTRACT:     { label: "Contract",       cls: "bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/30" },
+  PROGRAM:      { label: "Program design", cls: "bg-violet-500/10 text-violet-700 dark:text-violet-300 border-violet-500/30" },
+  METHODOLOGY:  { label: "Methodology",    cls: "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30" },
+  MIX:          { label: "Mix shift",      cls: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 border-cyan-500/30" },
+  UTILIZATION:  { label: "Utilization",    cls: "bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/30" },
+};
+
+function RateDriftBadge({ type }: { type: string }) {
+  const meta = RATE_DRIFT_META[type] ?? { label: type, cls: "bg-muted text-muted-foreground border-border" };
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-mono uppercase tracking-wider leading-none",
+        meta.cls,
+      )}
+      data-testid={`rate-drift-badge-${type}`}
+    >
+      {meta.label}
+    </span>
+  );
+}
+
 export default function VarianceDetail() {
   const { id } = useParams<{ id: string }>();
   const alertId = parseInt(id || "0", 10);
@@ -166,8 +191,13 @@ export default function VarianceDetail() {
                   className="mt-3 rounded-md border border-primary/30 bg-primary/5 px-3 py-2"
                   data-testid="alert-rate-change-reason"
                 >
-                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-mono mb-1">
-                    Why the reserve rate was wrong
+                  <div className="flex items-center gap-2 mb-1">
+                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-mono">
+                      Why {alert.productCode}'s reserve rate was wrong
+                    </div>
+                    {alert.rateDriftType && (
+                      <RateDriftBadge type={alert.rateDriftType} />
+                    )}
                   </div>
                   <div className="text-sm leading-snug text-foreground/90">
                     {alert.rateChangeReason}

@@ -77,6 +77,8 @@ export const alertsTable = pgTable("alerts", {
   eventType: text("event_type"),
   eventDescription: text("event_description"),
   rateChangeReason: text("rate_change_reason"),
+  // STATUTORY | CONTRACT | PROGRAM | METHODOLOGY | MIX | UTILIZATION
+  rateDriftType: text("rate_drift_type"),
 });
 
 export const insertAlertSchema = createInsertSchema(alertsTable).omit({ id: true, detectedAt: true });

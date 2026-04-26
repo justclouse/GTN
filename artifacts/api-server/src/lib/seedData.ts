@@ -194,23 +194,32 @@ function seededRng(seed: number): () => number {
 // CARD M22 Commercial: mult=1.28 → ~$15M variance at ~$430M/mo gross
 // IMMU M23 Copay: mult=1.55 → ~$4M variance at ~$105M/mo gross
 // Each event ties a specific policy / contract-strategy change to the exact
-// reserve-rate movement it caused. `rateChangeReason` is the one-line
-// explanation surfaced on the alert and in the "Reserve rate change" driver
-// drill-in — it must name the lever (statute, PBM tier, program design, etc.)
-// and the from→to rate.
-const EVENTS: Record<string, Record<string, {type: string; description: string; rateChangeReason: string; multipliers: Record<string, number>}>> = {
+// reserve-rate movement it caused. The pair (`rateDriftType`, `rateChangeReason`)
+// answers two questions: *what kind* of rate drift this is, and *what specifically*
+// happened to this product. `rateDriftType` enum:
+//   STATUTORY    — forced by law/regulator (HRSA, §1927 Best Price, URA recalc)
+//   CONTRACT     — negotiated commercial change (PBM tier, GPO, payer contract)
+//   PROGRAM      — in-house program redesign (copay, hub, patient assistance)
+//   METHODOLOGY  — forecast bias / accrual methodology unwinding
+//   MIX          — channel/segment mix shift redirecting volume to deeper discounts
+//   UTILIZATION  — true-up of underlying claim/utilization assumptions
+type RateDriftType = "STATUTORY" | "CONTRACT" | "PROGRAM" | "METHODOLOGY" | "MIX" | "UTILIZATION";
+
+const EVENTS: Record<string, Record<string, {type: string; description: string; rateDriftType: RateDriftType; rateChangeReason: string; multipliers: Record<string, number>}>> = {
   ONCS: {
     "18": {
       type: "340B Covered Entity Expansion",
       description: "Month 18: 340B covered entity expansion drove 18% unit surge in 340B channel. Reserve accrual up ~$12M vs forecast due to higher-than-expected CE participation and contract pharmacy volume growth.",
-      rateChangeReason: "HRSA approved 340B eligibility for two new health-system covered entities mid-quarter. Forecast held the chargeback rate at 22.0%; contract-pharmacy mix shifted to deeper-discount sites and lifted the effective rate to 28.6%.",
+      rateDriftType: "STATUTORY",
+      rateChangeReason: "HRSA approved 340B eligibility for two new oncology-focused health-system CEs that dispense ONCS. Forecast held the chargeback rate at 22.0%; the new sites bill at deeper sub-ceiling 340B prices, lifting ONCS's effective chargeback rate to 28.6%.",
       // Calibrated: 1.30x on 340B chargebacks → ~$12M variance at Keytruda-scale gross
       multipliers: { "340B_Chargebacks": 1.30, channel_340B: 1.18 }
     },
     "24": {
       type: "Medicaid True-Up",
       description: "Month 24: Late-arriving Medicaid claims from months 18–22 resolved positively. $6M favorable true-up as actual utilization came in below conservative accrual assumptions set post-340B surge.",
-      rateChangeReason: "Forecast was held at the post-340B-surge conservative URA of 9.0%; state Medicaid utilization normalized in Q4 and the effective rate settled at 5.9% — favorable true-up against over-accrual.",
+      rateDriftType: "METHODOLOGY",
+      rateChangeReason: "Forecast held ONCS Medicaid URA at the post-340B-surge conservative rate of 9.0%; state Medicaid utilization on the oncology indication normalized in Q4 and the effective rate settled at 5.9% — favorable true-up against the conservative-bias over-accrual.",
       // Favorable: accrued below forecast, ~-$6M
       multipliers: { Medicaid_Rebates: 0.65 }
     }
@@ -219,7 +228,8 @@ const EVENTS: Record<string, Record<string, {type: string; description: string; 
     "20": {
       type: "Label Expansion - Medicaid Surge",
       description: "Month 20: FDA approval of new neurological indication drove 25% Medicaid utilization increase. Higher-acuity patients in Medicaid channel; reserve up ~$8M above forecast. URA recalculation pending.",
-      rateChangeReason: "FDA label expansion to secondary-progressive MS triggered a Best Price recalculation under §1927(c)(1). URA stepped from 12.0% to 21.6% with a one-time true-up applied at this period close.",
+      rateDriftType: "STATUTORY",
+      rateChangeReason: "FDA approved NEUR for secondary-progressive MS, triggering a Best Price recalculation under §1927(c)(1) that captured deeper specialty-payer discounts. NEUR's URA stepped from 12.0% to 21.6% with a one-time true-up applied this period.",
       // 1.80x on Medicaid rebates → ~$8M variance at Ocrevus-scale gross
       multipliers: { Medicaid_Rebates: 1.80, channel_Medicaid_FFS: 1.25, channel_Medicaid_MCO: 1.25 }
     }
@@ -228,7 +238,8 @@ const EVENTS: Record<string, Record<string, {type: string; description: string; 
     "22": {
       type: "PBM Contract Renewal",
       description: "Month 22: Commercial rebate rate stepped up from 28% to 34% following PBM contract renewal for preferred formulary tier access. One-time true-up of prior months included. Estimated ~$15M incremental reserve.",
-      rateChangeReason: "PBM contract amendment moved CARD from Tier-3 to Tier-2 preferred formulary status effective 1/1. Commercial rebate rate stepped from 14.0% to 17.9% with a retro true-up back to plan-year start.",
+      rateDriftType: "CONTRACT",
+      rateChangeReason: "PBM contract amendment moved CARD from Tier-3 to Tier-2 preferred formulary status effective 1/1. CARD's commercial rebate rate stepped from 14.0% to 17.9% with a retro true-up back to plan-year start.",
       // 1.28x on commercial rebates → ~$15M variance at Eliquis-scale gross
       multipliers: { Commercial_Rebates: 1.28 }
     }
@@ -237,7 +248,8 @@ const EVENTS: Record<string, Record<string, {type: string; description: string; 
     "23": {
       type: "Copay Program Redesign",
       description: "Month 23: Copay assistance program raised maximum benefit cap and expanded eligibility. Redemption rate increased ~30%, driving ~$4M unfavorable variance vs forecast. Higher commercial pull-through expected to follow.",
-      rateChangeReason: "Copay program redesign raised the per-patient cap from $7K to $13K and removed income gating. Redemption rate jumped from 7.0% to 10.9% as commercially-insured patients enrolled at higher rates.",
+      rateDriftType: "PROGRAM",
+      rateChangeReason: "IMMU copay program redesign raised the per-patient cap from $7K to $13K and removed income gating. Redemption rate on IMMU jumped from 7.0% to 10.9% as commercially-insured patients enrolled at higher rates.",
       // 1.55x on copay cards → ~$4M variance at Dupixent-scale gross
       multipliers: { Copay_Cards: 1.55 }
     }
@@ -407,6 +419,7 @@ export async function seedDatabase(): Promise<void> {
         eventType: event?.type ?? null,
         eventDescription: event?.description ?? null,
         rateChangeReason: event?.rateChangeReason ?? null,
+        rateDriftType: event?.rateDriftType ?? null,
       });
     }
   }

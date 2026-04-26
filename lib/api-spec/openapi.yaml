@@ -698,7 +698,11 @@ components:
           type: ["string", "null"]
         rateChangeReason:
           type: ["string", "null"]
-          description: "One-line explanation of the policy or contract-strategy change that drove the reserve rate to deviate from forecast (e.g. PBM tier change, 340B CE expansion, FDA label expansion)."
+          description: "Product-specific one-line explanation of the policy or contract-strategy change that drove the reserve rate to deviate from forecast (e.g. PBM tier change for CARD, 340B CE expansion for ONCS, FDA label expansion for NEUR)."
+        rateDriftType:
+          type: ["string", "null"]
+          enum: [STATUTORY, CONTRACT, PROGRAM, METHODOLOGY, MIX, UTILIZATION, null]
+          description: "Categorization of the rate drift. STATUTORY=law/regulator-driven (HRSA, §1927 Best Price, URA recalc); CONTRACT=negotiated commercial change (PBM tier, GPO, payer); PROGRAM=in-house program redesign (copay, hub, PAP); METHODOLOGY=forecast/accrual bias unwinding; MIX=channel/segment mix shift; UTILIZATION=claim/utilization true-up. Null when the alert is not rate-driven."
       required:
         - id
         - productCode
@@ -715,6 +719,7 @@ components:
         - eventType
         - eventDescription
         - rateChangeReason
+        - rateDriftType
 
     VarianceDecomposition:
       type: object
@@ -825,7 +830,11 @@ components:
           type: number
         rateChangeReason:
           type: ["string", "null"]
-          description: "Why the reserve rate deviated — surfaced on the Reserve rate change driver drill-in. Null for non-rate-driven alerts."
+          description: "Product-specific reason the reserve rate deviated — surfaced on the Reserve rate change driver drill-in. Null on non-rate driver contributions and on alerts that aren't rate-driven."
+        rateDriftType:
+          type: ["string", "null"]
+          enum: [STATUTORY, CONTRACT, PROGRAM, METHODOLOGY, MIX, UTILIZATION, null]
+          description: "Categorization of the rate drift on this contribution. Same enum as Alert.rateDriftType. Null on non-rate driver contributions and on alerts that aren't rate-driven."
       required:
         - alertId
         - productCode
@@ -834,10 +843,15 @@ components:
         - monthLabel
         - dollars
         - rateChangeReason
+        - rateDriftType
 
     QuarterDriver:
       type: object
       properties:
+        key:
+          type: string
+          enum: [volumeEffect, priceEffect, channelMixEffect, rateEffect, timingEffect]
+          description: "Stable machine identifier for the driver — clients should gate behavior (e.g. showing rate-change reasons) on this rather than the human-readable `label`."
         label:
           type: string
         dollars:
@@ -852,6 +866,7 @@ components:
           items:
             $ref: "#/components/schemas/QuarterDriverContribution"
       required:
+        - key
         - label
         - dollars
         - productCodes
@@ -1007,7 +1022,11 @@ components:
           type: string
         rateChangeReason:
           type: ["string", "null"]
-          description: "One-line policy / contract-strategy reason the reserve rate deviated."
+          description: "Product-specific one-line policy / contract-strategy reason the reserve rate deviated."
+        rateDriftType:
+          type: ["string", "null"]
+          enum: [STATUTORY, CONTRACT, PROGRAM, METHODOLOGY, MIX, UTILIZATION, null]
+          description: "Categorization of the rate drift — same enum as Alert.rateDriftType."
       required:
         - id
         - productCode
@@ -1018,6 +1037,7 @@ components:
         - variancePct
         - severity
         - rateChangeReason
+        - rateDriftType
 
     QuarterSummary:
       type: object
