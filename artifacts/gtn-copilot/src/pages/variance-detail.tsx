@@ -21,6 +21,24 @@ import { cn } from "@/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 
+// Maps a reserve category to the channel(s) where that reserve is paid out,
+// so we can compute an "effective rate on applicable channel" that ties the
+// top reserve dollars back to the channel mix table below.
+const CATEGORY_CHANNEL_MAP: Record<string, string[]> = {
+  Commercial_Rebates: ["Commercial"],
+  Medicaid_Rebates: ["Medicaid_FFS", "Medicaid_MCO"],
+  Medicare_Part_D: ["Medicare_Part_D"],
+  "340B_Chargebacks": ["340B"],
+  Copay_Cards: ["Commercial"],
+  Returns: ["Commercial", "Medicaid_FFS", "Medicaid_MCO", "Medicare_Part_D", "340B", "VA_DoD", "Cash"],
+  Wholesaler_Fees: ["Commercial", "Medicare_Part_D", "VA_DoD"],
+  Prompt_Pay: ["Commercial", "Medicare_Part_D", "VA_DoD", "Cash"],
+};
+
+function channelAppliesToCategory(channel: string, category: string): boolean {
+  return CATEGORY_CHANNEL_MAP[category]?.includes(channel) ?? false;
+}
+
 // Mirrors the rateDriftType enum on the API.
 const RATE_DRIFT_META: Record<string, { label: string; cls: string }> = {
   STATUTORY:    { label: "Statutory",      cls: "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30" },
@@ -271,9 +289,12 @@ export default function VarianceDetail() {
                   <span className="text-xs text-muted-foreground">{alert.reserveCategory.replace('_', ' ')} Reserve</span>
                   <span className="font-mono font-semibold">{formatDollars(recommendation.forecastReserve)}</span>
                 </div>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-xs text-muted-foreground">Reserve Rate</span>
-                  <span className="font-mono">{formatPercent(recommendation.forecastReserveRatePct)}</span>
+                <div className="flex items-baseline justify-between" title="Reserve dollars divided by total product gross sales for the period">
+                  <span className="text-xs text-muted-foreground">% of Total Gross</span>
+                  <div className="text-right">
+                    <span className="font-mono">{formatPercent(recommendation.forecastReserveRatePct)}</span>
+                    <div className="text-[10px] text-muted-foreground font-mono">{formatDollars(recommendation.forecastReserve)} ÷ {formatDollars(recommendation.grossSales)}</div>
+                  </div>
                 </div>
                 <div className="border-t border-border pt-3 flex items-baseline justify-between">
                   <span className="text-sm">Net Sales</span>
@@ -299,9 +320,12 @@ export default function VarianceDetail() {
                   <span className="text-xs text-muted-foreground">{alert.reserveCategory.replace('_', ' ')} Reserve</span>
                   <span className="font-mono font-semibold">{formatDollars(recommendation.actualReserve)}</span>
                 </div>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-xs text-muted-foreground">Reserve Rate</span>
-                  <span className="font-mono">{formatPercent(recommendation.actualReserveRatePct)}</span>
+                <div className="flex items-baseline justify-between" title="Reserve dollars divided by total product gross sales for the period">
+                  <span className="text-xs text-muted-foreground">% of Total Gross</span>
+                  <div className="text-right">
+                    <span className="font-mono">{formatPercent(recommendation.actualReserveRatePct)}</span>
+                    <div className="text-[10px] text-muted-foreground font-mono">{formatDollars(recommendation.actualReserve)} ÷ {formatDollars(recommendation.grossSales)}</div>
+                  </div>
                 </div>
                 <div className="border-t border-border pt-3 flex items-baseline justify-between">
                   <span className="text-sm">Net Sales</span>
@@ -479,20 +503,75 @@ export default function VarianceDetail() {
                     <TableHead className="text-right">Units</TableHead>
                     <TableHead className="text-right">Gross Sales</TableHead>
                     <TableHead className="text-right">Mix %</TableHead>
+                    <TableHead className="text-right">{alert.reserveCategory.replace(/_/g, ' ')}<br/><span className="text-[10px] font-normal text-muted-foreground normal-case">applies to channel?</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {channelBreakdown.map((channel) => (
-                    <TableRow key={channel.id}>
-                      <TableCell className="font-medium">{channel.channel.replace('_', ' ')}</TableCell>
-                      <TableCell className="text-right font-mono">{channel.units.toLocaleString()}</TableCell>
-                      <TableCell className="text-right font-mono">{formatDollars(channel.dollars)}</TableCell>
-                      <TableCell className="text-right font-mono">{formatPercent(channel.channelMixPct)}</TableCell>
-                    </TableRow>
-                  ))}
+                  {channelBreakdown.map((channel) => {
+                    const applies = channelAppliesToCategory(channel.channel, alert.reserveCategory);
+                    return (
+                      <TableRow key={channel.id}>
+                        <TableCell className="font-medium">{channel.channel.replace('_', ' ')}</TableCell>
+                        <TableCell className="text-right font-mono">{channel.units.toLocaleString()}</TableCell>
+                        <TableCell className="text-right font-mono">{formatDollars(channel.dollars)}</TableCell>
+                        <TableCell className="text-right font-mono">{formatPercent(channel.channelMixPct)}</TableCell>
+                        <TableCell className="text-right">
+                          {applies ? (
+                            <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/30">Yes</Badge>
+                          ) : (
+                            <span className="text-muted-foreground text-xs">—</span>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </div>
+
+            {/* Reserve → Channel Bridge: ties top reserve dollars to the channel(s) below */}
+            {(() => {
+              const applicableGross = channelBreakdown
+                .filter(c => channelAppliesToCategory(c.channel, alert.reserveCategory))
+                .reduce((s, c) => s + c.dollars, 0);
+              const applicableChannels = channelBreakdown
+                .filter(c => channelAppliesToCategory(c.channel, alert.reserveCategory))
+                .map(c => c.channel.replace(/_/g, ' '));
+              if (applicableGross <= 0) return null;
+              const channelRateForecast = (recommendation.forecastReserve / applicableGross) * 100;
+              const channelRateActual = (recommendation.actualReserve / applicableGross) * 100;
+              return (
+                <div className="mt-4 pt-4 border-t border-border/50">
+                  <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-2">
+                    How the {alert.reserveCategory.replace(/_/g, ' ')} reserve ties to the channel mix
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+                    <div className="rounded-md border border-border bg-muted/30 p-3">
+                      <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Applicable channel(s)</div>
+                      <div className="font-medium">{applicableChannels.join(' + ')}</div>
+                      <div className="font-mono text-xs text-muted-foreground mt-1">{formatDollars(applicableGross)} gross</div>
+                    </div>
+                    <div className="rounded-md border border-border bg-muted/30 p-3">
+                      <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Forecast effective rate on channel</div>
+                      <div className="font-mono font-semibold">{formatPercent(channelRateForecast)}</div>
+                      <div className="font-mono text-[10px] text-muted-foreground mt-1">
+                        {formatDollars(recommendation.forecastReserve)} ÷ {formatDollars(applicableGross)}
+                      </div>
+                    </div>
+                    <div className="rounded-md border border-border bg-muted/30 p-3">
+                      <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Actual effective rate on channel</div>
+                      <div className={cn(
+                        "font-mono font-semibold",
+                        channelRateActual > channelRateForecast ? "text-destructive" : "text-success"
+                      )}>{formatPercent(channelRateActual)}</div>
+                      <div className="font-mono text-[10px] text-muted-foreground mt-1">
+                        {formatDollars(recommendation.actualReserve)} ÷ {formatDollars(applicableGross)}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </CardContent>
         </Card>
       </div>

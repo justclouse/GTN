@@ -291,7 +291,7 @@ export default function Dashboard() {
         <CardHeader>
           <CardTitle>Variance Pattern by Quarter</CardTitle>
           <CardDescription>
-            Net reserve variance vs forecast for each product, quarter by quarter. Red = under-reserved (unfavorable), green = over-reserved (favorable).{" "}
+            Each cell is the <span className="font-medium">net</span> reserve variance vs forecast — sum of all 8 reserve categories across the 3 months in the quarter. Red = under-reserved (unfavorable), green = over-reserved (favorable). Individual alerts may be larger than the cell total when offset by favorable variances in other categories.{" "}
             <span className="text-primary font-medium">Click any cell to drill into its alerts.</span>
           </CardDescription>
         </CardHeader>
