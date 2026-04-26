@@ -6,7 +6,7 @@ import {
   channelDataTable,
   monthlyDataTable,
 } from "@workspace/db";
-import { eq, and, desc, sql } from "drizzle-orm";
+import { eq, and, desc, sql, notInArray } from "drizzle-orm";
 import {
   ListAlertsQueryParams,
   GetAlertParams,
@@ -130,7 +130,14 @@ router.get("/alerts", async (req, res): Promise<void> => {
 
   const conditions = [];
   if (severity) conditions.push(eq(alertsTable.severity, severity));
-  if (status) conditions.push(eq(alertsTable.status, status));
+  if (status) {
+    if (status === "open") {
+      // "Open" = anything that isn't already closed out — covers new + under_review
+      conditions.push(notInArray(alertsTable.status, ["resolved", "dismissed"]));
+    } else {
+      conditions.push(eq(alertsTable.status, status));
+    }
+  }
   if (productCode) conditions.push(eq(alertsTable.productCode, productCode));
 
   if (conditions.length > 0) {

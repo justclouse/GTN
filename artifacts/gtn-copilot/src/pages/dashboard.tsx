@@ -1,9 +1,13 @@
-import { useGetDashboard, getGetDashboardQueryKey } from "@workspace/api-client-react";
+import {
+  useGetDashboard,
+  useGetQuarterlyHeatmap,
+  useListQuarters,
+} from "@workspace/api-client-react";
 import { formatDollars, formatPercent } from "@/lib/format";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { AlertTriangle, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowRight, CheckCircle2, ClipboardList, Clock, TrendingDown, TrendingUp } from "lucide-react";
 import { Link } from "wouter";
 import {
   AreaChart,
@@ -49,8 +53,47 @@ function KpiCard({ title, value, momDelta, yoyDelta, isPositiveGood = true }: { 
   );
 }
 
+// Color a quarterly-heatmap cell by signed variance + severity intensity.
+// Negative variance is favorable (green); positive is unfavorable (red).
+// Low-severity cells still carry a faint sign tint so the sign cue stays consistent
+// across the whole grid; intensity scales up with severity.
+function getQuarterCellClasses(varianceDollars: number, severity: string): string {
+  const sev = severity.toLowerCase();
+  if (varianceDollars === 0) {
+    return "bg-muted/40 text-muted-foreground border-border";
+  }
+  const favorable = varianceDollars < 0;
+  if (favorable) {
+    if (sev === "critical") return "bg-success/30 text-success border-success/50";
+    if (sev === "high") return "bg-success/20 text-success border-success/40";
+    if (sev === "medium") return "bg-success/15 text-success border-success/30";
+    return "bg-success/8 text-success/80 border-success/20";
+  }
+  if (sev === "critical") return "bg-destructive/30 text-destructive border-destructive/50";
+  if (sev === "high") return "bg-orange-500/20 text-orange-500 border-orange-500/40";
+  if (sev === "medium") return "bg-warning/20 text-warning border-warning/40";
+  return "bg-destructive/8 text-destructive/80 border-destructive/20";
+}
+
+// Map a quarter id like "2025-Q4" → first month of that quarter as a YYYY-MM-DD
+// after/before pair, used to narrow the alerts feed when a heatmap cell is clicked.
+function quarterToBounds(quarter: string): { after: string; before: string } | null {
+  const m = /^(\d{4})-Q([1-4])$/.exec(quarter);
+  if (!m) return null;
+  const year = parseInt(m[1], 10);
+  const q = parseInt(m[2], 10);
+  const startMonth = (q - 1) * 3 + 1;
+  const endMonth = startMonth + 2;
+  const after = `${year}-${String(startMonth).padStart(2, "0")}-01`;
+  const lastDay = new Date(year, endMonth, 0).getDate();
+  const before = `${year}-${String(endMonth).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+  return { after, before };
+}
+
 export default function Dashboard() {
   const { data: dashboard, isLoading } = useGetDashboard();
+  const { data: quarterlyHeatmap, isLoading: heatmapLoading } = useGetQuarterlyHeatmap();
+  const { data: quarters, isLoading: quartersLoading } = useListQuarters();
 
   if (isLoading || !dashboard) {
     return (
@@ -58,46 +101,34 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-32 w-full" />)}
         </div>
+        <Skeleton className="h-80 w-full" />
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="col-span-2 space-y-6">
-            <Skeleton className="h-96 w-full" />
-            <Skeleton className="h-96 w-full" />
-          </div>
-          <div className="col-span-1">
-            <Skeleton className="h-96 w-full" />
-          </div>
+          <Skeleton className="h-96 w-full lg:col-span-2" />
+          <Skeleton className="h-96 w-full" />
         </div>
       </div>
     );
   }
 
-  const { kpis, heatmap, trendData, topAlerts } = dashboard;
+  const { kpis, trendData } = dashboard;
 
+  // Build product × quarter matrix from the quarterly heatmap data
+  const cells = quarterlyHeatmap ?? [];
   const productEntries = Array.from(
-    new Map(heatmap.map(h => [h.productCode, { code: h.productCode, name: h.productName }])).values()
+    new Map(cells.map(h => [h.productCode, { code: h.productCode, name: h.productName }])).values()
   );
-  const categories = Array.from(new Set(heatmap.map(h => h.reserveCategory)));
-
-  const getHeatmapColor = (variancePct: number) => {
-    if (variancePct < 0) return "bg-success/20 text-success border-success/30"; // Favorable (negative variance)
-    if (variancePct > 5) return "bg-destructive/20 text-destructive border-destructive/30"; // Highly unfavorable
-    if (variancePct > 2) return "bg-warning/20 text-warning border-warning/30"; // Unfavorable
-    return "bg-muted text-muted-foreground border-border"; // Neutral
-  };
-
-  const getSeverityBadge = (severity: string) => {
-    switch (severity.toLowerCase()) {
-      case "critical": return <Badge variant="destructive" className="uppercase text-[10px]">Critical</Badge>;
-      case "high": return <Badge variant="outline" className="bg-warning/20 text-warning border-warning/50 uppercase text-[10px]">High</Badge>;
-      case "medium": return <Badge variant="secondary" className="uppercase text-[10px]">Medium</Badge>;
-      default: return <Badge variant="outline" className="uppercase text-[10px]">{severity}</Badge>;
-    }
-  };
+  // Quarters sorted ascending by id ("YYYY-Qn"); show last 8 (which is exactly our 24-month dataset)
+  const quarterIds = Array.from(new Set(cells.map(h => h.quarter))).sort();
+  const quarterLabelMap = new Map(cells.map(h => [h.quarter, h.quarterLabel] as const));
+  const visibleQuarters = quarterIds.slice(-8);
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold tracking-tight">Portfolio Overview</h2>
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight">Portfolio Overview</h2>
+          <p className="text-sm text-muted-foreground mt-1">Historical patterns across the portfolio. For things requiring action now, see <Link href="/alerts" className="text-primary underline-offset-4 hover:underline">Alerts</Link>.</p>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -129,154 +160,194 @@ export default function Dashboard() {
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="col-span-1 lg:col-span-2 space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>GTN Reserve Trend (24 Months)</CardTitle>
-              <CardDescription>Stacked percentage of gross sales by reserve category</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="h-[350px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={trendData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                    <XAxis 
-                      dataKey="monthLabel" 
-                      stroke="hsl(var(--muted-foreground))"
-                      fontSize={12}
-                      tickLine={false}
-                      axisLine={false}
-                      minTickGap={30}
-                    />
-                    <YAxis 
-                      stroke="hsl(var(--muted-foreground))"
-                      fontSize={12}
-                      tickLine={false}
-                      axisLine={false}
-                      tickFormatter={(v) => `${v}%`}
-                    />
-                    <Tooltip 
-                      contentStyle={{ backgroundColor: 'hsl(var(--popover))', borderColor: 'hsl(var(--border))', color: 'hsl(var(--popover-foreground))' }}
-                      itemStyle={{ color: 'hsl(var(--popover-foreground))' }}
-                      formatter={(value: number) => [`${value.toFixed(1)}%`, undefined]}
-                    />
-                    <Legend iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
-                    <Area type="monotone" dataKey="medicaidRebatesPct" name="Medicaid" stackId="1" stroke="hsl(var(--chart-1))" fill="hsl(var(--chart-1))" />
-                    <Area type="monotone" dataKey="chargebacks340bPct" name="340B" stackId="1" stroke="hsl(var(--chart-2))" fill="hsl(var(--chart-2))" />
-                    <Area type="monotone" dataKey="commercialRebatesPct" name="Commercial" stackId="1" stroke="hsl(var(--chart-3))" fill="hsl(var(--chart-3))" />
-                    <Area type="monotone" dataKey="medicarePartDPct" name="Medicare Part D" stackId="1" stroke="hsl(var(--chart-4))" fill="hsl(var(--chart-4))" />
-                    <Area type="monotone" dataKey="copayCardsPct" name="Copay" stackId="1" stroke="hsl(var(--chart-5))" fill="hsl(var(--chart-5))" />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Variance Heatmap</CardTitle>
-              <CardDescription>
-                Product × Reserve Category variance to forecast.{" "}
-                <span className="text-primary font-medium">Click any cell to view its alerts.</span>
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <thead className="text-xs text-muted-foreground uppercase bg-muted/50">
-                    <tr>
-                      <th className="px-4 py-3 font-medium">Product</th>
-                      {categories.map(c => (
-                        <th key={c} className="px-4 py-3 font-medium whitespace-nowrap">{c.replace('_', ' ')}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {productEntries.map(p => (
-                      <tr key={p.code} className="border-b border-border last:border-0">
-                        <td className="px-4 py-3 font-medium">
-                          <div>{p.name}</div>
-                          <div className="text-xs text-muted-foreground font-mono">{p.code}</div>
-                        </td>
-                        {categories.map(c => {
-                          const cell = heatmap.find(h => h.productCode === p.code && h.reserveCategory === c);
-                          if (!cell) return <td key={c} className="px-4 py-3 text-muted-foreground">-</td>;
-
-                          const href = `/alerts?product=${encodeURIComponent(p.code)}&category=${encodeURIComponent(c)}`;
-                          return (
-                            <td key={c} className="px-2 py-2">
-                              <Link href={href}>
-                                <div
-                                  title={`View ${p} ${c.replace('_', ' ')} alerts`}
-                                  className={cn(
-                                    "px-2 py-1.5 rounded text-center border font-mono text-xs flex flex-col gap-0.5 cursor-pointer transition-all",
-                                    "hover:scale-[1.04] hover:shadow-md hover:ring-2 hover:ring-primary/40",
-                                    getHeatmapColor(cell.variancePct)
-                                  )}
-                                >
-                                  <span>{formatDollars(cell.varianceDollars)}</span>
-                                  <span className="opacity-70">{formatPercent(cell.variancePct)}</span>
-                                </div>
-                              </Link>
-                            </td>
-                          );
-                        })}
-                      </tr>
+      {/* Temporal Variance Heatmap — Products × Quarters (REPLACED snapshot heatmap) */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Variance Pattern by Quarter</CardTitle>
+          <CardDescription>
+            Net reserve variance vs forecast for each product, quarter by quarter. Red = under-reserved (unfavorable), green = over-reserved (favorable).{" "}
+            <span className="text-primary font-medium">Click any cell to drill into its alerts.</span>
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {heatmapLoading ? (
+            <Skeleton className="h-48 w-full" />
+          ) : productEntries.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-4">No quarterly data available yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="text-xs text-muted-foreground uppercase bg-muted/50">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">Product</th>
+                    {visibleQuarters.map(q => (
+                      <th key={q} className="px-3 py-3 font-medium whitespace-nowrap text-center">
+                        {quarterLabelMap.get(q) ?? q}
+                      </th>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+                  </tr>
+                </thead>
+                <tbody>
+                  {productEntries.map(p => (
+                    <tr key={p.code} className="border-b border-border last:border-0">
+                      <td className="px-4 py-3 font-medium">
+                        <div>{p.name}</div>
+                        <div className="text-xs text-muted-foreground font-mono">{p.code}</div>
+                      </td>
+                      {visibleQuarters.map(q => {
+                        const cell = cells.find(c => c.productCode === p.code && c.quarter === q);
+                        if (!cell) return <td key={q} className="px-2 py-2 text-center text-muted-foreground">-</td>;
+                        const bounds = quarterToBounds(q);
+                        const href = bounds
+                          ? `/alerts?product=${encodeURIComponent(p.code)}&after=${bounds.after}&before=${bounds.before}&quarterLabel=${encodeURIComponent(cell.quarterLabel)}&status=all`
+                          : `/alerts?product=${encodeURIComponent(p.code)}`;
+                        return (
+                          <td key={q} className="px-2 py-2">
+                            <Link href={href}>
+                              <div
+                                title={`${p.name} ${cell.quarterLabel}: ${formatDollars(cell.varianceDollars)} (${cell.alertCount} alert${cell.alertCount === 1 ? "" : "s"})`}
+                                className={cn(
+                                  "px-2 py-1.5 rounded text-center border font-mono text-xs flex flex-col gap-0.5 cursor-pointer transition-all min-w-[88px]",
+                                  "hover:scale-[1.04] hover:shadow-md hover:ring-2 hover:ring-primary/40",
+                                  getQuarterCellClasses(cell.varianceDollars, cell.severity)
+                                )}
+                              >
+                                <span>{cell.varianceDollars > 0 ? "+" : ""}{formatDollars(cell.varianceDollars)}</span>
+                                <span className="opacity-70 text-[10px]">
+                                  {cell.alertCount > 0 ? `${cell.alertCount} alert${cell.alertCount === 1 ? "" : "s"}` : "no alerts"}
+                                </span>
+                              </div>
+                            </Link>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
-        <div className="col-span-1 space-y-6">
-          <Card className="h-full">
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="flex items-center gap-2">
-                  <AlertTriangle className="h-5 w-5 text-warning" />
-                  Active Alerts
-                </CardTitle>
-                <Link href="/alerts" className="text-sm text-primary hover:underline">View All</Link>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>GTN Reserve Trend (24 Months)</CardTitle>
+            <CardDescription>Stacked percentage of gross sales by reserve category</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[350px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={trendData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                  <XAxis
+                    dataKey="monthLabel"
+                    stroke="hsl(var(--muted-foreground))"
+                    fontSize={12}
+                    tickLine={false}
+                    axisLine={false}
+                    minTickGap={30}
+                  />
+                  <YAxis
+                    stroke="hsl(var(--muted-foreground))"
+                    fontSize={12}
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={(v) => `${v}%`}
+                  />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: 'hsl(var(--popover))', borderColor: 'hsl(var(--border))', color: 'hsl(var(--popover-foreground))' }}
+                    itemStyle={{ color: 'hsl(var(--popover-foreground))' }}
+                    formatter={(value: number) => [`${value.toFixed(1)}%`, undefined]}
+                  />
+                  <Legend iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
+                  <Area type="monotone" dataKey="medicaidRebatesPct" name="Medicaid" stackId="1" stroke="hsl(var(--chart-1))" fill="hsl(var(--chart-1))" />
+                  <Area type="monotone" dataKey="chargebacks340bPct" name="340B" stackId="1" stroke="hsl(var(--chart-2))" fill="hsl(var(--chart-2))" />
+                  <Area type="monotone" dataKey="commercialRebatesPct" name="Commercial" stackId="1" stroke="hsl(var(--chart-3))" fill="hsl(var(--chart-3))" />
+                  <Area type="monotone" dataKey="medicarePartDPct" name="Medicare Part D" stackId="1" stroke="hsl(var(--chart-4))" fill="hsl(var(--chart-4))" />
+                  <Area type="monotone" dataKey="copayCardsPct" name="Copay" stackId="1" stroke="hsl(var(--chart-5))" fill="hsl(var(--chart-5))" />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Quarterly Decisions Timeline (REPLACED Active Alerts panel) */}
+        <Card className="h-full">
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-2">
+                <ClipboardList className="h-5 w-5 text-primary" />
+                Decisions Timeline
+              </CardTitle>
+              <Link href="/quarterly-review" className="text-sm text-primary hover:underline">Review</Link>
+            </div>
+            <CardDescription>Recent quarter-close adjustments</CardDescription>
+          </CardHeader>
+          <CardContent className="px-0">
+            {quartersLoading || !quarters ? (
+              <div className="px-4 space-y-3">
+                {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}
               </div>
-              <CardDescription>Top material variances requiring review</CardDescription>
-            </CardHeader>
-            <CardContent className="px-0">
+            ) : (
               <div className="divide-y divide-border">
-                {topAlerts.map(alert => (
-                  <Link key={alert.id} href={`/alerts/${alert.id}`}>
-                    <div className="p-4 hover:bg-muted/50 transition-colors cursor-pointer group">
-                      <div className="flex justify-between items-start mb-2">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-sm">{alert.productName}</span>
-                          <span className="text-xs text-muted-foreground">{alert.monthLabel}</span>
+                {quarters.slice(0, 6).map(q => {
+                  const isApproved = q.status === "APPROVED";
+                  const isUnfavorable = q.action === "INCREASE";
+                  const isFavorable = q.action === "RELEASE";
+                  return (
+                    <Link key={q.quarter} href="/quarterly-review">
+                      <div className="p-4 hover:bg-muted/50 transition-colors cursor-pointer group" data-testid={`timeline-quarter-${q.quarter}`}>
+                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-semibold text-sm">{q.quarterLabel}</span>
+                            {q.isCurrent && (
+                              <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 border-primary/40 text-primary">
+                                CURRENT
+                              </Badge>
+                            )}
+                          </div>
+                          {isApproved ? (
+                            <Badge className="text-[9px] px-1.5 py-0 h-4 bg-success/15 text-success border-success/40 border hover:bg-success/20" variant="outline">
+                              <CheckCircle2 className="h-2.5 w-2.5 mr-0.5" /> APPROVED
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 border-warning/40 text-warning">
+                              <Clock className="h-2.5 w-2.5 mr-0.5" /> PENDING
+                            </Badge>
+                          )}
                         </div>
-                        {getSeverityBadge(alert.severity)}
-                      </div>
-                      <div className="text-sm font-medium mb-1">{alert.reserveCategory.replace('_', ' ')}</div>
-                      <div className="flex justify-between items-end mt-3">
-                        <div>
-                          <div className="text-xs text-muted-foreground mb-0.5">Variance</div>
-                          <div className={cn(
-                            "font-mono font-medium",
-                            alert.varianceDollars > 0 ? "text-destructive" : "text-success"
-                          )}>
-                            {formatDollars(alert.varianceDollars)} ({formatPercent(alert.variancePct)})
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="text-xs text-muted-foreground">
+                            {q.action === "NO_CHANGE" ? "No adjustment" : (
+                              <>
+                                {isUnfavorable && <span className="text-destructive font-medium">INCREASE</span>}
+                                {isFavorable && <span className="text-success font-medium">RELEASE</span>}
+                                <span className="font-mono ml-1">{formatDollars(q.totalAdjustmentDollars)}</span>
+                              </>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-muted-foreground font-mono">
+                            {q.alertCount} alert{q.alertCount === 1 ? "" : "s"}
                           </div>
                         </div>
-                        <div className="text-xs text-muted-foreground">
-                          {alert.ageDays}d old
+                        {isApproved && q.approvedAt && (
+                          <div className="text-[10px] text-muted-foreground mt-1.5 font-mono">
+                            Booked {new Date(q.approvedAt).toLocaleDateString()} · {q.approvedBy}
+                          </div>
+                        )}
+                        <div className="flex items-center text-primary text-xs mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                          Open review <ArrowRight className="h-3 w-3 ml-1" />
                         </div>
                       </div>
-                    </div>
-                  </Link>
-                ))}
+                    </Link>
+                  );
+                })}
               </div>
-            </CardContent>
-          </Card>
-        </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

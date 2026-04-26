@@ -249,6 +249,79 @@ router.get("/gtn/heatmap", async (_req, res): Promise<void> => {
   res.json(result);
 });
 
+// GET /gtn/quarterly-heatmap
+// Returns one cell per (product, quarter) summing reserve variance across all
+// reserve categories for the quarter. Powers the dashboard's temporal heatmap.
+router.get("/gtn/quarterly-heatmap", async (_req, res): Promise<void> => {
+  const allReserveData = await db.select().from(reserveDataTable);
+  const allAlerts = await db.select().from(alertsTable);
+  const products = await db.select().from(productsTable);
+  const productMap = Object.fromEntries(products.map(p => [p.code, p.name]));
+
+  // month → { quarter, quarterLabel }
+  function monthToQuarter(month: number): { quarter: string; quarterLabel: string } {
+    const yearOffset = Math.floor((month - 1) / 12);
+    const year = 2024 + yearOffset;
+    const monthInYear = ((month - 1) % 12) + 1;
+    const q = Math.ceil(monthInYear / 3);
+    return { quarter: `${year}-Q${q}`, quarterLabel: `Q${q} ${year}` };
+  }
+
+  // (productCode, quarter) → { actual, forecast, variance, alertCount }
+  const cellMap = new Map<string, {
+    productCode: string;
+    quarter: string;
+    quarterLabel: string;
+    varianceDollars: number;
+    forecastDollars: number;
+    alertCount: number;
+  }>();
+
+  for (const rd of allReserveData) {
+    const { quarter, quarterLabel } = monthToQuarter(rd.month);
+    const key = `${rd.productCode}|${quarter}`;
+    const cell = cellMap.get(key) ?? {
+      productCode: rd.productCode,
+      quarter,
+      quarterLabel,
+      varianceDollars: 0,
+      forecastDollars: 0,
+      alertCount: 0,
+    };
+    cell.varianceDollars += rd.varianceDollars;
+    cell.forecastDollars += rd.forecastReserveDollars;
+    cellMap.set(key, cell);
+  }
+
+  for (const a of allAlerts) {
+    const { quarter } = monthToQuarter(a.month);
+    const key = `${a.productCode}|${quarter}`;
+    const cell = cellMap.get(key);
+    if (cell) cell.alertCount += 1;
+  }
+
+  const result = Array.from(cellMap.values()).map(c => {
+    const variancePct = c.forecastDollars > 0 ? (c.varianceDollars / c.forecastDollars) * 100 : 0;
+    const abs = Math.abs(c.varianceDollars);
+    const severity =
+      abs >= 10_000_000 ? "critical" :
+      abs >= 5_000_000 ? "high" :
+      abs >= 1_000_000 ? "medium" : "low";
+    return {
+      productCode: c.productCode,
+      productName: productMap[c.productCode] ?? c.productCode,
+      quarter: c.quarter,
+      quarterLabel: c.quarterLabel,
+      varianceDollars: c.varianceDollars,
+      variancePct,
+      severity,
+      alertCount: c.alertCount,
+    };
+  });
+
+  res.json(result);
+});
+
 // GET /gtn/trend-data
 router.get("/gtn/trend-data", async (req, res): Promise<void> => {
   const parsed = GetTrendDataQueryParams.safeParse(req.query);

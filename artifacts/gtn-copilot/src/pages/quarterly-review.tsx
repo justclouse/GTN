@@ -213,6 +213,17 @@ export default function QuarterlyReview() {
   const isIncrease = review?.action === "INCREASE";
   const isRelease = review?.action === "RELEASE";
   const isNoAction = review?.action === "NO_CHANGE";
+  const isApproved = review?.status === "APPROVED";
+
+  // Quarter-over-quarter comparison: find the immediate predecessor in the
+  // (newest-first) quarters list so the user can see direction-of-change vs
+  // last quarter's booked decision.
+  const priorQuarter = (() => {
+    if (!quarters || !selectedQuarter) return null;
+    const idx = quarters.findIndex((q) => q.quarter === selectedQuarter);
+    if (idx < 0 || idx + 1 >= quarters.length) return null;
+    return quarters[idx + 1];
+  })();
 
   return (
     <div className="space-y-6">
@@ -300,9 +311,27 @@ export default function QuarterlyReview() {
             data-testid="card-hero-decision"
           >
             <CardHeader>
-              <CardDescription className="text-xs uppercase tracking-wider">
-                Net Quarterly Action — {review.quarterLabel}
-              </CardDescription>
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <CardDescription className="text-xs uppercase tracking-wider">
+                  Net Quarterly Action — {review.quarterLabel}
+                </CardDescription>
+                {isApproved && (
+                  <Badge
+                    variant="outline"
+                    className="bg-success/15 text-success border-success/40 border px-2.5 py-1 text-[11px] font-mono uppercase tracking-wider gap-1.5"
+                    data-testid="badge-approved"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Approved · Booked
+                    {review.approvedAt && (
+                      <span className="opacity-80 normal-case tracking-normal ml-1">
+                        {new Date(review.approvedAt).toLocaleDateString()}
+                        {review.approvedBy ? ` · ${review.approvedBy}` : ""}
+                      </span>
+                    )}
+                  </Badge>
+                )}
+              </div>
               <div className="flex items-baseline gap-3 flex-wrap">
                 <CardTitle
                   className={cn(
@@ -338,6 +367,54 @@ export default function QuarterlyReview() {
               <p className="text-sm leading-relaxed text-foreground/90">
                 {review.rationale}
               </p>
+
+              {/* QoQ comparison line — direction & magnitude vs the prior quarter's booked decision */}
+              {priorQuarter && (
+                <div
+                  className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground border-t border-border/50 pt-3"
+                  data-testid="qoq-comparison"
+                >
+                  <span className="font-mono uppercase tracking-wider text-[10px]">vs Prior Quarter:</span>
+                  <span className="font-medium text-foreground">{priorQuarter.quarterLabel}</span>
+                  <ActionPill action={priorQuarter.action} />
+                  <span className="font-mono">
+                    {priorQuarter.action === "NO_CHANGE"
+                      ? "no adjustment"
+                      : formatDollars(priorQuarter.totalAdjustmentDollars)}
+                  </span>
+                  {priorQuarter.status === "APPROVED" && (
+                    <Badge
+                      variant="outline"
+                      className="text-[9px] px-1.5 py-0 h-4 bg-success/10 text-success border-success/40"
+                    >
+                      <CheckCircle2 className="h-2.5 w-2.5 mr-0.5" />
+                      APPROVED
+                    </Badge>
+                  )}
+                  {(() => {
+                    // Treat NO_CHANGE as $0 net effect on either side so we can always
+                    // surface a directional comparison.
+                    const signFor = (action: string) =>
+                      action === "INCREASE" ? 1 : action === "RELEASE" ? -1 : 0;
+                    const cur = review.totalAdjustmentDollars * signFor(review.action);
+                    const prev = priorQuarter.totalAdjustmentDollars * signFor(priorQuarter.action);
+                    const delta = cur - prev;
+                    if (delta === 0) return null;
+                    const better = delta < 0; // smaller increase or larger release = better for net sales
+                    return (
+                      <span
+                        className={cn(
+                          "ml-auto font-mono",
+                          better ? "text-success" : "text-destructive"
+                        )}
+                        data-testid="qoq-delta"
+                      >
+                        {delta > 0 ? "↑" : "↓"} {formatDollars(Math.abs(delta))} QoQ
+                      </span>
+                    );
+                  })()}
+                </div>
+              )}
 
               {review.topDrivers.length > 0 && (
                 <div>

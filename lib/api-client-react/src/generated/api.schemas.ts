@@ -65,6 +65,35 @@ export interface HeatmapCell {
   severity: string;
 }
 
+export type QuarterlyHeatmapCellSeverity =
+  (typeof QuarterlyHeatmapCellSeverity)[keyof typeof QuarterlyHeatmapCellSeverity];
+
+export const QuarterlyHeatmapCellSeverity = {
+  low: "low",
+  medium: "medium",
+  high: "high",
+  critical: "critical",
+} as const;
+
+/**
+ * One product's net-variance roll-up for a quarter — used by the dashboard's temporal heatmap.
+ */
+export interface QuarterlyHeatmapCell {
+  productCode: string;
+  productName: string;
+  /** Quarter id, e.g. "2025-Q4" */
+  quarter: string;
+  /** Human label, e.g. "Q4 2025" */
+  quarterLabel: string;
+  /** Sum of signed reserve variances for the product across the quarter (positive = under-reserved, unfavorable). */
+  varianceDollars: number;
+  /** varianceDollars as a percent of forecast reserves for the product in the quarter. */
+  variancePct: number;
+  severity: QuarterlyHeatmapCellSeverity;
+  /** Number of material alerts (>$1M & >5%) the product triggered in the quarter. */
+  alertCount: number;
+}
+
 export interface TrendDataPoint {
   month: number;
   monthLabel: string;

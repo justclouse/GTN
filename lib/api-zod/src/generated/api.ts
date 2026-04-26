@@ -171,6 +171,39 @@ export const GetHeatmapResponseItem = zod.object({
 export const GetHeatmapResponse = zod.array(GetHeatmapResponseItem);
 
 /**
+ * @summary Get quarterly heatmap data (products x quarters of historical variance)
+ */
+export const GetQuarterlyHeatmapResponseItem = zod
+  .object({
+    productCode: zod.string(),
+    productName: zod.string(),
+    quarter: zod.string().describe('Quarter id, e.g. \"2025-Q4\"'),
+    quarterLabel: zod.string().describe('Human label, e.g. \"Q4 2025\"'),
+    varianceDollars: zod
+      .number()
+      .describe(
+        "Sum of signed reserve variances for the product across the quarter (positive = under-reserved, unfavorable).",
+      ),
+    variancePct: zod
+      .number()
+      .describe(
+        "varianceDollars as a percent of forecast reserves for the product in the quarter.",
+      ),
+    severity: zod.enum(["low", "medium", "high", "critical"]),
+    alertCount: zod
+      .number()
+      .describe(
+        "Number of material alerts (>$1M & >5%) the product triggered in the quarter.",
+      ),
+  })
+  .describe(
+    "One product's net-variance roll-up for a quarter — used by the dashboard's temporal heatmap.",
+  );
+export const GetQuarterlyHeatmapResponse = zod.array(
+  GetQuarterlyHeatmapResponseItem,
+);
+
+/**
  * @summary Get 24-month trend data for stacked area chart
  */
 export const GetTrendDataQueryParams = zod.object({

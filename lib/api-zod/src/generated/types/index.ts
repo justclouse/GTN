@@ -32,6 +32,8 @@ export * from "./quarterDriver";
 export * from "./quarterDriverContribution";
 export * from "./quarterDriverContributionRateDriftType";
 export * from "./quarterDriverKey";
+export * from "./quarterlyHeatmapCell";
+export * from "./quarterlyHeatmapCellSeverity";
 export * from "./quarterlyReview";
 export * from "./quarterlyReviewAction";
 export * from "./quarterProductBreakdown";

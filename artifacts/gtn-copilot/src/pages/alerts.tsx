@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useListAlerts } from "@workspace/api-client-react";
 import { formatDollars, formatPercent } from "@/lib/format";
 import { Card } from "@/components/ui/card";
@@ -13,18 +13,33 @@ import { cn } from "@/lib/utils";
 
 export default function Alerts() {
   const [severity, setSeverity] = useState<string>("all");
-  const [status, setStatus] = useState<string>("all");
+  // Default to "open" (new + under_review) so the Alerts feed shows actions to take *now*,
+  // not historical noise. Resolved/dismissed are still reachable via the dropdown.
+  const [status, setStatus] = useState<string>("open");
   const [search, setSearch] = useState<string>("");
   const [, setLocation] = useLocation();
   const searchString = useSearch();
 
-  const { productFilter, categoryFilter } = useMemo(() => {
+  const { productFilter, categoryFilter, afterFilter, beforeFilter, quarterLabelFilter, statusFromUrl } = useMemo(() => {
     const sp = new URLSearchParams(searchString);
     return {
       productFilter: sp.get("product") || "",
       categoryFilter: sp.get("category") || "",
+      afterFilter: sp.get("after") || "",
+      beforeFilter: sp.get("before") || "",
+      quarterLabelFilter: sp.get("quarterLabel") || "",
+      statusFromUrl: sp.get("status") || "",
     };
   }, [searchString]);
+
+  // Sync URL ?status= → state on first load / when URL changes (lets the heatmap
+  // drill-down land with status=all so historical cells aren't filtered to "open").
+  useEffect(() => {
+    if (statusFromUrl && statusFromUrl !== status) {
+      setStatus(statusFromUrl);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusFromUrl]);
 
   const { data: alerts, isLoading } = useListAlerts({
     severity: severity !== "all" ? severity : undefined,
@@ -45,8 +60,10 @@ export default function Alerts() {
   const getStatusBadge = (st: string) => {
     switch (st.toLowerCase()) {
       case "new": return <Badge variant="default" className="uppercase text-[10px] bg-primary/20 text-primary hover:bg-primary/30">New</Badge>;
-      case "reviewed": return <Badge variant="secondary" className="uppercase text-[10px]">Reviewed</Badge>;
-      case "resolved": return <Badge variant="outline" className="uppercase text-[10px] text-muted-foreground">Resolved</Badge>;
+      case "reviewed":
+      case "under_review": return <Badge variant="secondary" className="uppercase text-[10px]">Under Review</Badge>;
+      case "resolved": return <Badge variant="outline" className="uppercase text-[10px] bg-success/15 text-success border-success/40">Resolved</Badge>;
+      case "dismissed": return <Badge variant="outline" className="uppercase text-[10px] text-muted-foreground line-through">Dismissed</Badge>;
       default: return <Badge variant="outline" className="uppercase text-[10px]">{st}</Badge>;
     }
   };
@@ -54,6 +71,8 @@ export default function Alerts() {
   const filteredAlerts = alerts?.filter(a => {
     if (productFilter && a.productCode !== productFilter) return false;
     if (categoryFilter && a.reserveCategory !== categoryFilter) return false;
+    if (afterFilter && a.detectedAt && a.detectedAt < afterFilter) return false;
+    if (beforeFilter && a.detectedAt && a.detectedAt > beforeFilter + "T23:59:59.999Z") return false;
     if (!search) return true;
     return (
       a.productCode.toLowerCase().includes(search.toLowerCase()) ||
@@ -68,15 +87,17 @@ export default function Alerts() {
         <div>
           <h2 className="text-2xl font-bold tracking-tight">Alerts Feed</h2>
           <p className="text-sm text-muted-foreground">Monitor and resolve material GTN variances</p>
-          {(productFilter || categoryFilter) && (
+          {(productFilter || categoryFilter || quarterLabelFilter) && (
             <div className="mt-2 inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-primary/10 border border-primary/30 text-primary text-xs font-medium">
               <span>Filtered to</span>
               {productFilter && <Badge variant="outline" className="bg-card border-primary/40 text-primary">{productFilter}</Badge>}
               {categoryFilter && <Badge variant="outline" className="bg-card border-primary/40 text-primary">{categoryFilter.replace('_', ' ')}</Badge>}
+              {quarterLabelFilter && <Badge variant="outline" className="bg-card border-primary/40 text-primary">{quarterLabelFilter}</Badge>}
               <button
                 onClick={clearDrillFilter}
                 className="ml-1 p-0.5 rounded hover:bg-primary/20"
                 title="Clear filter"
+                data-testid="button-clear-filter"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -105,14 +126,16 @@ export default function Alerts() {
             </SelectContent>
           </Select>
           <Select value={status} onValueChange={setStatus}>
-            <SelectTrigger className="w-[140px] bg-card">
+            <SelectTrigger className="w-[160px] bg-card" data-testid="select-status">
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
+              <SelectItem value="open">Open (active)</SelectItem>
               <SelectItem value="all">All Statuses</SelectItem>
               <SelectItem value="new">New</SelectItem>
-              <SelectItem value="reviewed">Reviewed</SelectItem>
+              <SelectItem value="reviewed">Under Review</SelectItem>
               <SelectItem value="resolved">Resolved</SelectItem>
+              <SelectItem value="dismissed">Dismissed</SelectItem>
             </SelectContent>
           </Select>
           <div className="p-2 border border-border rounded-md bg-card cursor-pointer hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">

@@ -33,6 +33,7 @@ import type {
   MonthlyData,
   Product,
   QuarterSummary,
+  QuarterlyHeatmapCell,
   QuarterlyReview,
   ReserveData,
   ScenarioCommentaryInput,
@@ -532,6 +533,81 @@ export function useGetHeatmap<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetHeatmapQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get quarterly heatmap data (products x quarters of historical variance)
+ */
+export const getGetQuarterlyHeatmapUrl = () => {
+  return `/api/gtn/quarterly-heatmap`;
+};
+
+export const getQuarterlyHeatmap = async (
+  options?: RequestInit,
+): Promise<QuarterlyHeatmapCell[]> => {
+  return customFetch<QuarterlyHeatmapCell[]>(getGetQuarterlyHeatmapUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetQuarterlyHeatmapQueryKey = () => {
+  return [`/api/gtn/quarterly-heatmap`] as const;
+};
+
+export const getGetQuarterlyHeatmapQueryOptions = <
+  TData = Awaited<ReturnType<typeof getQuarterlyHeatmap>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getQuarterlyHeatmap>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetQuarterlyHeatmapQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getQuarterlyHeatmap>>
+  > = ({ signal }) => getQuarterlyHeatmap({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getQuarterlyHeatmap>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetQuarterlyHeatmapQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getQuarterlyHeatmap>>
+>;
+export type GetQuarterlyHeatmapQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get quarterly heatmap data (products x quarters of historical variance)
+ */
+
+export function useGetQuarterlyHeatmap<
+  TData = Awaited<ReturnType<typeof getQuarterlyHeatmap>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getQuarterlyHeatmap>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetQuarterlyHeatmapQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

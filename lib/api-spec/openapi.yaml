@@ -143,6 +143,21 @@ paths:
                 items:
                   $ref: "#/components/schemas/HeatmapCell"
 
+  /gtn/quarterly-heatmap:
+    get:
+      operationId: getQuarterlyHeatmap
+      tags: [gtn]
+      summary: Get quarterly heatmap data (products x quarters of historical variance)
+      responses:
+        "200":
+          description: Quarterly heatmap cells
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/QuarterlyHeatmapCell"
+
   /gtn/trend-data:
     get:
       operationId: getTrendData
@@ -558,6 +573,42 @@ components:
         - varianceDollars
         - variancePct
         - severity
+
+    QuarterlyHeatmapCell:
+      type: object
+      description: One product's net-variance roll-up for a quarter — used by the dashboard's temporal heatmap.
+      properties:
+        productCode:
+          type: string
+        productName:
+          type: string
+        quarter:
+          type: string
+          description: Quarter id, e.g. "2025-Q4"
+        quarterLabel:
+          type: string
+          description: Human label, e.g. "Q4 2025"
+        varianceDollars:
+          type: number
+          description: Sum of signed reserve variances for the product across the quarter (positive = under-reserved, unfavorable).
+        variancePct:
+          type: number
+          description: varianceDollars as a percent of forecast reserves for the product in the quarter.
+        severity:
+          type: string
+          enum: [low, medium, high, critical]
+        alertCount:
+          type: integer
+          description: Number of material alerts (>$1M & >5%) the product triggered in the quarter.
+      required:
+        - productCode
+        - productName
+        - quarter
+        - quarterLabel
+        - varianceDollars
+        - variancePct
+        - severity
+        - alertCount
 
     TrendDataPoint:
       type: object

@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ArrowLeft, ArrowRight, ArrowDown, ArrowUp, CheckCircle, Download, Loader2, Sparkles, AlertCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowDown, ArrowUp, CheckCircle, ClipboardList, Download, Loader2, Sparkles, AlertCircle, XCircle } from "lucide-react";
 import {
   ComposedChart,
   Bar,
@@ -70,20 +70,24 @@ export default function VarianceDetail() {
 
   const updateStatus = useUpdateAlertStatus();
 
-  const handleMarkReviewed = () => {
+  const setStatus = (status: string, label: string) => {
     updateStatus.mutate(
-      { id: alertId, data: { status: "reviewed" } },
+      { id: alertId, data: { status } },
       {
         onSuccess: () => {
           toast({
             title: "Status Updated",
-            description: "Alert marked as reviewed.",
+            description: `Alert marked as ${label}.`,
           });
           queryClient.invalidateQueries({ queryKey: getGetAlertQueryKey(alertId) });
         }
       }
     );
   };
+
+  const handleMarkReviewed = () => setStatus("reviewed", "under review");
+  const handleResolve = () => setStatus("resolved", "resolved");
+  const handleDismiss = () => setStatus("dismissed", "dismissed");
 
   const handleExport = () => {
     toast({
@@ -128,8 +132,10 @@ export default function VarianceDetail() {
   const getStatusBadge = (status: string) => {
     switch (status.toLowerCase()) {
       case "new": return <Badge variant="default" className="uppercase text-[10px] bg-primary/20 text-primary hover:bg-primary/30">New</Badge>;
-      case "reviewed": return <Badge variant="secondary" className="uppercase text-[10px]">Reviewed</Badge>;
-      case "resolved": return <Badge variant="outline" className="uppercase text-[10px] text-muted-foreground">Resolved</Badge>;
+      case "reviewed":
+      case "under_review": return <Badge variant="secondary" className="uppercase text-[10px]">Under Review</Badge>;
+      case "resolved": return <Badge variant="outline" className="uppercase text-[10px] bg-success/15 text-success border-success/40">Resolved</Badge>;
+      case "dismissed": return <Badge variant="outline" className="uppercase text-[10px] text-muted-foreground line-through">Dismissed</Badge>;
       default: return <Badge variant="outline" className="uppercase text-[10px]">{status}</Badge>;
     }
   };
@@ -157,18 +163,46 @@ export default function VarianceDetail() {
             <span>{alert.monthLabel}</span>
           </div>
         </div>
-        <div className="ml-auto flex items-center gap-3">
-          <Button variant="outline" size="sm" onClick={handleExport}>
+        <div className="ml-auto flex items-center gap-2 flex-wrap justify-end">
+          <Button variant="outline" size="sm" onClick={handleExport} data-testid="button-export-memo">
             <Download className="h-4 w-4 mr-2" /> Export Memo
+          </Button>
+          <Link href="/quarterly-review">
+            <Button variant="outline" size="sm" data-testid="button-defer-quarterly">
+              <ClipboardList className="h-4 w-4 mr-2" /> Defer to Quarterly Review
+            </Button>
+          </Link>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleDismiss}
+            disabled={alert.status === "dismissed" || alert.status === "resolved" || updateStatus.isPending}
+            data-testid="button-dismiss"
+            title={alert.status === "resolved" ? "Already resolved — terminal state" : undefined}
+          >
+            <XCircle className="h-4 w-4 mr-2" />
+            {alert.status === "dismissed" ? "Dismissed" : "Dismiss"}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleMarkReviewed}
+            disabled={alert.status === "reviewed" || alert.status === "resolved" || alert.status === "dismissed" || updateStatus.isPending}
+            data-testid="button-mark-reviewed"
+          >
+            {updateStatus.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CheckCircle className="h-4 w-4 mr-2" />}
+            {alert.status === "reviewed" ? "Under Review" : "Mark Under Review"}
           </Button>
           <Button
             variant="default"
             size="sm"
-            onClick={handleMarkReviewed}
-            disabled={alert.status === "reviewed" || updateStatus.isPending}
+            onClick={handleResolve}
+            disabled={alert.status === "resolved" || alert.status === "dismissed" || updateStatus.isPending}
+            data-testid="button-resolve"
+            className="bg-success hover:bg-success/90 text-white"
           >
-            {updateStatus.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CheckCircle className="h-4 w-4 mr-2" />}
-            {alert.status === "reviewed" ? "Reviewed" : "Mark Reviewed"}
+            <CheckCircle className="h-4 w-4 mr-2" />
+            {alert.status === "resolved" ? "Resolved" : "Resolve"}
           </Button>
         </div>
       </div>
