@@ -1,0 +1,24 @@
+Good thinking — visualizing the data intake is one of the most powerful slides for an interview because it shows you understand the full picture of GTN, not just the headline reserves. Let me add what’s missing and write the requirements.
+What you’re missing from your list:
+	•	PHS/FSS pricing (Public Health Service / Federal Supply Schedule — VA/DoD pricing, separate from TRICARE)
+	•	State supplemental rebates (states negotiate on top of MDRP — separate stream from federal Medicaid)
+	•	Managed Medicaid (MCO) data — often comes from a different source than FFS Medicaid
+	•	Coverage Gap / Manufacturer Discount Program data (Part D — post-IRA this is the manufacturer discount program, replacing the old donut hole)
+	•	IRA-negotiated pricing (MFP) — Maximum Fair Price for selected drugs, brand new data stream
+	•	Wholesaler chargebacks reconciliation (separate from 340B chargebacks — class-of-trade pricing)
+	•	Distribution service agreements (DSA) / fee-for-service — wholesaler fees beyond inventory mgmt
+	•	GPO admin fees — Group Purchasing Organization fees
+	•	Patient assistance programs (PAP) — free drug, distinct from copay
+	•	Sample accountability — affects gross-to-net indirectly
+	•	Specialty pharmacy data — channel-level detail often siloed
+	•	867/852 EDI data — wholesaler inventory and sales-out reporting
+	•	Government list prices — WAC, AWP for reference
+	•	Channel inventory levels — for returns forecasting and stocking adjustments
+	•	Claims data (lag-aware) — Medicaid invoices arrive quarterly with 6–9 month lag​​​​​​​​​​​​​​​​
+
+Added as §4.0 Data Intake Visualization at the top of the feature requirements. A few design choices worth flagging:
+Six clusters instead of one big list. Sales/Distribution, Commercial Contracts, Government Programs, Patient Support, Pricing & Reference, Forecast Inputs. Grouping shows you understand the organizational reality — these come from different teams, different systems, different cadences. Auditors and FLT will recognize the structure.
+The status legend is the punchline. Setting Medicaid FFS to yellow (lagged), State Supplementals and Specialty Pharmacy to red (manual), and IRA MFP to yellow visually tells the story of why this product needs to exist. When you demo this slide, you can point at the red dots and say “this is where my team spends 60% of their time today” — that’s a powerful interview moment.
+Pricing references are their own cluster. WAC, AWP, AMP, ASP, Best Price, Non-FAMP — these aren’t reserves themselves, they’re the inputs to the reserve calculations. Showing them separately demonstrates you understand the distinction (a common interview tell).
+Static, not functional. Per your ask — Replit will build it as a presentation page, no backend wiring. Hard-coded tooltips, decorative pulse animation on the lines, no real loading.
+One small thing I’d suggest adding when you demo this: have a verbal answer ready for “what’s not on this diagram?” Things like 867/852 wholesaler EDI quirks, the AMP Final Rule restatement issues, or 340B duplicate discount risk — knowing what’s not shown is sometimes more impressive than the diagram itself.​​​​​​​​​​​​​​​​

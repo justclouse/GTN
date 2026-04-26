@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   Bell,
   Calculator,
+  ClipboardList,
   LayoutDashboard,
   Sparkles,
   ShieldCheck,
@@ -134,6 +135,27 @@ export default function About() {
                 utilization, WAC change, commercial rebate rates, copay redemption). Hit{" "}
                 <span className="font-medium text-foreground">Run Simulation</span> to see how each
                 reserve category and net sales would move. AI commentary is opt-in.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-4">
+            <div className="bg-muted rounded-md p-2 shrink-0">
+              <ClipboardList className="h-4 w-4 text-foreground" />
+            </div>
+            <div className="flex-1">
+              <div className="font-medium text-sm flex items-center gap-2">
+                Quarterly Review
+                <Link href="/quarterly-review" className="text-xs text-primary hover:underline inline-flex items-center gap-0.5">
+                  Open <ArrowRight className="h-3 w-3" />
+                </Link>
+              </div>
+              <p className="text-sm text-muted-foreground mt-1">
+                The holistic, portfolio-level reserve adjustment view for a full quarter.
+                One <span className="font-medium text-foreground">net action</span> (increase or release reserves
+                by $X), the top portfolio drivers behind it, breakdowns by product and reserve
+                category, and the underlying alerts that rolled up. Use the quarter selector to
+                review prior-quarter decisions and the rationale that was logged at quarter close.
               </p>
             </div>
           </div>

@@ -23,6 +23,7 @@ import type {
   ChannelData,
   DashboardData,
   ErrorResponse,
+  GetQuarterlyReviewParams,
   GetTrendDataParams,
   HealthStatus,
   HeatmapCell,
@@ -32,6 +33,8 @@ import type {
   ListReserveDataParams,
   MonthlyData,
   Product,
+  QuarterlyReview,
+  QuartersList,
   ReserveData,
   ScenarioCommentaryInput,
   ScenarioInput,
@@ -1253,3 +1256,175 @@ export const useGetScenarioCommentary = <
 > => {
   return useMutation(getGetScenarioCommentaryMutationOptions(options));
 };
+
+/**
+ * @summary List all quarters with data plus the current (latest) quarter
+ */
+export const getListQuartersUrl = () => {
+  return `/api/quarterly-review/quarters`;
+};
+
+export const listQuarters = async (
+  options?: RequestInit,
+): Promise<QuartersList> => {
+  return customFetch<QuartersList>(getListQuartersUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListQuartersQueryKey = () => {
+  return [`/api/quarterly-review/quarters`] as const;
+};
+
+export const getListQuartersQueryOptions = <
+  TData = Awaited<ReturnType<typeof listQuarters>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listQuarters>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListQuartersQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listQuarters>>> = ({
+    signal,
+  }) => listQuarters({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listQuarters>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListQuartersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listQuarters>>
+>;
+export type ListQuartersQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all quarters with data plus the current (latest) quarter
+ */
+
+export function useListQuarters<
+  TData = Awaited<ReturnType<typeof listQuarters>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listQuarters>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListQuartersQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get a holistic quarterly reserve adjustment review
+ */
+export const getGetQuarterlyReviewUrl = (params?: GetQuarterlyReviewParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/quarterly-review?${stringifiedParams}`
+    : `/api/quarterly-review`;
+};
+
+export const getQuarterlyReview = async (
+  params?: GetQuarterlyReviewParams,
+  options?: RequestInit,
+): Promise<QuarterlyReview> => {
+  return customFetch<QuarterlyReview>(getGetQuarterlyReviewUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetQuarterlyReviewQueryKey = (
+  params?: GetQuarterlyReviewParams,
+) => {
+  return [`/api/quarterly-review`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetQuarterlyReviewQueryOptions = <
+  TData = Awaited<ReturnType<typeof getQuarterlyReview>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetQuarterlyReviewParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getQuarterlyReview>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetQuarterlyReviewQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getQuarterlyReview>>
+  > = ({ signal }) => getQuarterlyReview(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getQuarterlyReview>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetQuarterlyReviewQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getQuarterlyReview>>
+>;
+export type GetQuarterlyReviewQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get a holistic quarterly reserve adjustment review
+ */
+
+export function useGetQuarterlyReview<
+  TData = Awaited<ReturnType<typeof getQuarterlyReview>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetQuarterlyReviewParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getQuarterlyReview>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetQuarterlyReviewQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}

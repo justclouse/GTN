@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Activity, LayoutDashboard, SlidersHorizontal, Bell, PanelLeftClose, PanelLeftOpen, HelpCircle } from "lucide-react";
+import { Activity, LayoutDashboard, SlidersHorizontal, Bell, PanelLeftClose, PanelLeftOpen, HelpCircle, ClipboardList } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NavItem = ({
@@ -90,6 +90,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             icon={SlidersHorizontal}
             label="Scenario Planner"
             active={location === "/scenario"}
+            collapsed={collapsed}
+          />
+          <NavItem
+            href="/quarterly-review"
+            icon={ClipboardList}
+            label="Quarterly Review"
+            active={location.startsWith("/quarterly-review")}
             collapsed={collapsed}
           />
           <NavItem

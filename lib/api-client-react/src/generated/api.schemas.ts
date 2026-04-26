@@ -213,6 +213,81 @@ export interface ScenarioCommentaryInput {
   scenarioResult: ScenarioResult;
 }
 
+export interface QuarterOption {
+  quarter: string;
+  label: string;
+}
+
+export interface QuartersList {
+  quarters: QuarterOption[];
+  currentQuarter: string | null;
+}
+
+export interface PortfolioTotals {
+  grossSales: number;
+  reservesActual: number;
+  reservesForecast: number;
+  netSalesActual: number;
+  netSalesForecast: number;
+  gtnPctActual: number;
+  gtnPctForecast: number;
+}
+
+export interface NetAction {
+  /** INCREASE, RELEASE, or NO_CHANGE */
+  action: string;
+  varianceDollars: number;
+  adjustmentDollars: number;
+  netSalesImpact: number;
+  rationale: string;
+}
+
+export interface ProductBreakdown {
+  productCode: string;
+  grossSales: number;
+  reservesActual: number;
+  reservesForecast: number;
+  varianceDollars: number;
+  variancePct: number;
+  action: string;
+}
+
+export interface CategoryBreakdown {
+  reserveCategory: string;
+  reservesActual: number;
+  reservesForecast: number;
+  varianceDollars: number;
+  variancePct: number;
+  action: string;
+}
+
+export interface ReserveDecision {
+  id: number;
+  quarter: string;
+  productCode: string | null;
+  reserveCategory: string | null;
+  action: string;
+  amountDollars: number;
+  rationale: string;
+  decidedBy: string;
+  decidedAt: string;
+  status: string;
+}
+
+export interface QuarterlyReview {
+  quarter: string;
+  label: string;
+  isCurrent: boolean;
+  portfolio: PortfolioTotals;
+  netAction: NetAction;
+  topDrivers: RecommendationDriver[];
+  byProduct: ProductBreakdown[];
+  byCategory: CategoryBreakdown[];
+  alerts: Alert[];
+  decisions: ReserveDecision[];
+  availableQuarters: QuarterOption[];
+}
+
 export type ListMonthlyDataParams = {
   productCode?: string;
   startMonth?: number;
@@ -239,4 +314,11 @@ export type ListAlertsParams = {
   severity?: string;
   status?: string;
   productCode?: string;
+};
+
+export type GetQuarterlyReviewParams = {
+  /**
+   * Quarter id like '2025-Q4'. Defaults to latest quarter with data.
+   */
+  quarter?: string;
 };

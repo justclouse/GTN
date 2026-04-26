@@ -6,8 +6,9 @@ import {
   channelDataTable,
   alertsTable,
   seededTable,
+  reserveDecisionsTable,
 } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { logger } from "./logger";
 
 const PRODUCTS = [
@@ -408,4 +409,70 @@ export async function seedDatabase(): Promise<void> {
   await db.delete(seededTable);
   await db.insert(seededTable).values({ done: true });
   logger.info("Database seeding complete");
+}
+
+// Idempotent: insert sample historical decisions for completed quarters if none exist.
+// Q4 2025 is "current" and is intentionally left unseeded so it shows the recommendation.
+export async function seedReserveDecisions(): Promise<void> {
+  const existing = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(reserveDecisionsTable);
+  if ((existing[0]?.count ?? 0) > 0) {
+    logger.info("Reserve decisions already present, skipping seed");
+    return;
+  }
+
+  const sampleDecisions = [
+    {
+      quarter: "2025-Q1",
+      productCode: null,
+      reserveCategory: null,
+      action: "INCREASE",
+      amountDollars: 1_800_000,
+      rationale:
+        "Q1 2025: Channel mix shifted toward 340B for ONCS following ACA expansion in 3 states. Net portfolio reserves came in $1.8M above forecast — recommend an increase booked at quarter close.",
+      decidedBy: "M. Chen, VP Finance",
+      decidedAt: new Date("2025-04-15T15:30:00Z"),
+      status: "approved",
+    },
+    {
+      quarter: "2025-Q2",
+      productCode: "CARD",
+      reserveCategory: "Commercial Rebates",
+      action: "INCREASE",
+      amountDollars: 920_000,
+      rationale:
+        "Q2 2025: New PBM contract on CARD increased commercial rebate rate from 22% to 28% effective May. Target adjustment isolated to CARD commercial rebates.",
+      decidedBy: "M. Chen, VP Finance",
+      decidedAt: new Date("2025-07-12T16:00:00Z"),
+      status: "approved",
+    },
+    {
+      quarter: "2025-Q2",
+      productCode: "NEUR",
+      reserveCategory: "Returns",
+      action: "RELEASE",
+      amountDollars: 410_000,
+      rationale:
+        "Q2 2025: NEUR returns trended below forecast for two consecutive quarters as the wholesaler destocking event from late 2024 fully cleared. Released excess reserve.",
+      decidedBy: "S. Patel, Director GTN",
+      decidedAt: new Date("2025-07-12T16:05:00Z"),
+      status: "approved",
+    },
+    {
+      quarter: "2025-Q3",
+      productCode: null,
+      reserveCategory: null,
+      action: "INCREASE",
+      amountDollars: 2_300_000,
+      rationale:
+        "Q3 2025: Medicare Part D redesign accelerated catastrophic-phase exposure on IMMU and CARD. Aggregate reserve shortfall of $2.3M booked at quarter close; per-product detail in audit trail.",
+      decidedBy: "M. Chen, VP Finance",
+      decidedAt: new Date("2025-10-14T14:20:00Z"),
+      status: "approved",
+    },
+  ];
+
+  await db.insert(reserveDecisionsTable).values(sampleDecisions);
+  logger.info({ count: sampleDecisions.length }, "Sample reserve decisions seeded");
 }
