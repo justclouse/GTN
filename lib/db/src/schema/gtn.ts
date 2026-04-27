@@ -103,6 +103,49 @@ export const insertReserveDecisionSchema = createInsertSchema(reserveDecisionsTa
 export type InsertReserveDecision = z.infer<typeof insertReserveDecisionSchema>;
 export type ReserveDecision = typeof reserveDecisionsTable.$inferSelect;
 
+export const businessEventsTable = pgTable("business_events", {
+  id: serial("id").primaryKey(),
+  eventId: text("event_id").notNull().unique(), // e.g. "BE-2025-CARD-001"
+  eventType: text("event_type").notNull(),
+  eventMonth: integer("event_month").notNull(), // index relative to Jan 2024 = 1
+  eventDateLabel: text("event_date_label").notNull(), // e.g. "October 1, 2025"
+  productCode: text("product_code").notNull(),
+  reserveCategory: text("reserve_category").notNull(),
+  source: text("source").notNull(), // e.g. "Contract Master", "Internal Methodology Log"
+  sourceRef: text("source_ref").notNull(), // e.g. "CTR-2024-CARD-01"
+  description: text("description").notNull(),
+  taggedBy: text("tagged_by").notNull(),
+  taggedAtLabel: text("tagged_at_label").notNull(), // pre-formatted date
+  confidence: text("confidence").notNull(), // High | Medium | Low
+  // Comma-separated alert ids this event drives — kept as text for portability.
+  linkedAlertIds: text("linked_alert_ids").notNull().default(""),
+  // Auditors care about methodology consistency: flag events that change
+  // methodology so the audit pack can surface them in the Exec Summary.
+  isMethodologyChange: boolean("is_methodology_change").notNull().default(false),
+  recurring: boolean("recurring").notNull().default(false),
+});
+
+export const insertBusinessEventSchema = createInsertSchema(businessEventsTable).omit({ id: true });
+export type InsertBusinessEvent = z.infer<typeof insertBusinessEventSchema>;
+export type BusinessEvent = typeof businessEventsTable.$inferSelect;
+
+export const decisionReviewsTable = pgTable("decision_reviews", {
+  id: serial("id").primaryKey(),
+  quarter: text("quarter").notNull(), // FK by quarter id (matches reserve_decisions.quarter)
+  reviewerName: text("reviewer_name").notNull(),
+  reviewerRole: text("reviewer_role").notNull(),
+  // RECOMMENDED | CONCURRED | APPROVED
+  action: text("action").notNull(),
+  comments: text("comments").notNull().default(""),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }).notNull(),
+  // Display order in the trail (1 = first reviewer, last = approver)
+  sequence: integer("sequence").notNull(),
+});
+
+export const insertDecisionReviewSchema = createInsertSchema(decisionReviewsTable).omit({ id: true });
+export type InsertDecisionReview = z.infer<typeof insertDecisionReviewSchema>;
+export type DecisionReview = typeof decisionReviewsTable.$inferSelect;
+
 export const seededTable = pgTable("seeded", {
   id: serial("id").primaryKey(),
   done: boolean("done").notNull().default(false),

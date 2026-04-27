@@ -20,6 +20,7 @@ import type {
   AINarrative,
   Alert,
   AlertDetail,
+  AuditPack,
   ChannelData,
   DashboardData,
   ErrorResponse,
@@ -1322,6 +1323,93 @@ export function useGetQuarterlyReview<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetQuarterlyReviewQueryOptions(quarter, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get the full audit-grade evidence pack for a quarter
+ */
+export const getGetAuditPackUrl = (quarter: string) => {
+  return `/api/quarterly-review/${quarter}/audit-pack`;
+};
+
+export const getAuditPack = async (
+  quarter: string,
+  options?: RequestInit,
+): Promise<AuditPack> => {
+  return customFetch<AuditPack>(getGetAuditPackUrl(quarter), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAuditPackQueryKey = (quarter: string) => {
+  return [`/api/quarterly-review/${quarter}/audit-pack`] as const;
+};
+
+export const getGetAuditPackQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAuditPack>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  quarter: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAuditPack>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAuditPackQueryKey(quarter);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAuditPack>>> = ({
+    signal,
+  }) => getAuditPack(quarter, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!quarter,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAuditPack>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAuditPackQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAuditPack>>
+>;
+export type GetAuditPackQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get the full audit-grade evidence pack for a quarter
+ */
+
+export function useGetAuditPack<
+  TData = Awaited<ReturnType<typeof getAuditPack>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  quarter: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAuditPack>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAuditPackQueryOptions(quarter, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

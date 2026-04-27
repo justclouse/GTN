@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import {
   useListQuarters,
   useGetQuarterlyReview,
@@ -54,6 +54,7 @@ import {
   CalendarRange,
   CheckCircle2,
   ClipboardList,
+  FileText,
   Mail,
   Minus,
 } from "lucide-react";
@@ -770,6 +771,20 @@ export default function QuarterlyReview() {
                     >
                       <Mail className="h-3.5 w-3.5" />
                       View Approval Email
+                    </Button>
+                  )}
+                  {isApproved && selectedQuarter && (
+                    <Button
+                      size="sm"
+                      variant="default"
+                      asChild
+                      className="gap-1.5"
+                      data-testid="button-open-audit-pack"
+                    >
+                      <Link href={`/audit-pack/${selectedQuarter}`}>
+                        <FileText className="h-3.5 w-3.5" />
+                        Open Audit Pack
+                      </Link>
                     </Button>
                   )}
                   {review.isCurrent &&

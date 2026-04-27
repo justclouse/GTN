@@ -133,3 +133,61 @@
     @apply font-sans antialiased bg-background text-foreground;
   }
 }
+
+/* ────────────────────────────────────────────────────────────────────────
+ * Print stylesheet — used when the user clicks "Export PDF" on the audit
+ * pack. Strips the dark UI chrome down to a black-on-white evidence doc
+ * suitable for handing to an external auditor.
+ * ──────────────────────────────────────────────────────────────────────── */
+@media print {
+  @page {
+    size: letter;
+    margin: 0.6in;
+  }
+
+  html, body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Hide app chrome (sidebar, top header, toasts) when printing the audit pack */
+  .audit-root :is(aside, header[role], nav),
+  body:has(.audit-root) aside,
+  body:has(.audit-root) > div > main > header,
+  body:has(.audit-root) > div > aside {
+    display: none !important;
+  }
+
+  /* Allow the document body to overflow naturally across pages */
+  .audit-root {
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .audit-document {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .audit-divider {
+    border-top: 1.5px solid #000000 !important;
+  }
+
+  .audit-section-heading {
+    color: #000000 !important;
+    border-bottom: 1px solid #000000 !important;
+    padding-bottom: 2px;
+  }
+
+  .audit-alert {
+    page-break-inside: avoid;
+    break-inside: avoid;
+    border: 1px solid #000000 !important;
+  }
+}

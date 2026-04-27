@@ -10,6 +10,7 @@ export * from "./aINarrative";
 export * from "./alert";
 export * from "./alertDetail";
 export * from "./alertRateDriftType";
+export * from "./auditPack";
 export * from "./channelData";
 export * from "./dashboardData";
 export * from "./dashboardKPI";

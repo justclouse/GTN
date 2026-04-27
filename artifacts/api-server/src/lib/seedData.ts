@@ -6,9 +6,11 @@ import {
   channelDataTable,
   alertsTable,
   reserveDecisionsTable,
+  businessEventsTable,
+  decisionReviewsTable,
   seededTable,
 } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, and, gte, lte } from "drizzle-orm";
 import { logger } from "./logger";
 
 const PRODUCTS = [
@@ -299,7 +301,7 @@ const EVENTS: Record<string, Record<string, {type: string; description: string; 
 // Bump whenever EVENTS, PRODUCTS, channel mixes, base rates, or the
 // reserve_decisions seed payload changes — the seeder uses this to wipe and
 // re-seed instead of returning early.
-const SEED_VERSION = "2026-04-26.v5";
+const SEED_VERSION = "2026-04-26.v7";
 
 export async function seedDatabase(): Promise<void> {
   const existing = await db.select().from(seededTable).limit(1);
@@ -480,7 +482,9 @@ export async function seedDatabase(): Promise<void> {
     logger.info({ count: alertsToInsert.length }, "Alerts generated");
   }
 
-  // Pre-seed prior quarter decisions so the user has historical context to navigate
+  // Pre-seed prior quarter decisions so the user has historical context to navigate.
+  // Approver is the VP — the multi-step trail (analyst review → analyst concur → VP approve)
+  // is held in decision_reviews so the audit pack can render the full chain.
   await db.delete(reserveDecisionsTable);
   await db.insert(reserveDecisionsTable).values([
     {
@@ -492,7 +496,7 @@ export async function seedDatabase(): Promise<void> {
       rationale: "Keytruda 340B Chargebacks ran $13.0M over forecast in Jun 2025 driven by 340B covered entity expansion. Booked an additional accrual of $13.0M reducing Q2 net sales by the same amount.",
       status: "APPROVED",
       approvedAt: new Date("2025-07-14T16:30:00Z"),
-      approvedBy: "Jane Doe",
+      approvedBy: "M. Chen, VP Finance",
     },
     {
       quarter: "2025-Q3",
@@ -503,10 +507,192 @@ export async function seedDatabase(): Promise<void> {
       rationale: "Ocrevus Medicaid Rebates exceeded forecast by $8.0M in Aug 2025 due to broader state Medicaid utilization. Booked $8.0M increase to Medicaid reserves; net sales lowered by $8.0M for Q3 close.",
       status: "APPROVED",
       approvedAt: new Date("2025-10-12T18:15:00Z"),
-      approvedBy: "Jane Doe",
+      approvedBy: "M. Chen, VP Finance",
     },
   ]);
   logger.info("Prior quarter decisions seeded");
+
+  // ────────────────────────────────────────────────────────────────────────
+  // Business events — the underlying real-world causes of the alerted
+  // variances. Each event ties back to one or more alert rows by month +
+  // product + category, and carries source/owner/evidence metadata that
+  // auditors expect to see in the close-out evidence pack.
+  // ────────────────────────────────────────────────────────────────────────
+  await db.delete(businessEventsTable);
+
+  // Resolve linked alert ids by querying alerts back out so the linkage stays
+  // consistent with whatever the engine just generated.
+  const findAlertId = async (productCode: string, reserveCategory: string, month: number) => {
+    const [row] = await db
+      .select({ id: alertsTable.id })
+      .from(alertsTable)
+      .where(and(
+        eq(alertsTable.productCode, productCode),
+        eq(alertsTable.reserveCategory, reserveCategory),
+        eq(alertsTable.month, month),
+      ));
+    return row?.id;
+  };
+
+  const eventDefs = [
+    {
+      eventId: "BE-2025-CARD-001",
+      eventType: "Contract Renegotiation",
+      eventMonth: 22, // Oct 2025
+      eventDateLabel: "October 1, 2025",
+      productCode: "CARD",
+      reserveCategory: "Commercial_Rebates",
+      source: "Contract Master",
+      sourceRef: "CTR-2024-CARD-01",
+      description: "PBM commercial rebate Tier 2 amendment took effect. Eliquis moved from Tier-3 to Tier-2 preferred formulary. Rebate rate stepped from 14.0% to 17.9% with a retro true-up back to plan-year start, affecting roughly 60% of CARD commercial volume.",
+      taggedBy: "K. Patel",
+      taggedAtLabel: "8/14/2025",
+      confidence: "High",
+      isMethodologyChange: false,
+      recurring: true,
+    },
+    {
+      eventId: "BE-2025-CARD-002",
+      eventType: "Statutory Catch-Up (Part D LIS)",
+      eventMonth: 11, // Nov 2024
+      eventDateLabel: "November 15, 2024",
+      productCode: "CARD",
+      reserveCategory: "Medicare_Part_D",
+      source: "CMS Claim File",
+      sourceRef: "CMS-PD-LIS-2024Q3-RETRO",
+      description: "CMS released a delayed batch of Q3 2024 Part D Low-Income Subsidy claims, retro-attributing higher-utilization LIS members to plan-year start. Eliquis effective Part D rebate rate stepped from 6.0% to 7.4% on the resolved cohort.",
+      taggedBy: "J. Lee",
+      taggedAtLabel: "11/22/2024",
+      confidence: "High",
+      isMethodologyChange: false,
+      recurring: false,
+    },
+    {
+      eventId: "BE-2025-IMMU-001",
+      eventType: "Pricing Strategy Change (Internal)",
+      eventMonth: 23, // Nov 2025
+      eventDateLabel: "November 1, 2025",
+      productCode: "IMMU",
+      reserveCategory: "Copay_Cards",
+      source: "Internal Methodology Log",
+      sourceRef: "ML-2025-IMMU-COPAY-01",
+      description: "Dupixent copay program redesign raised the per-patient cap from $7K to $13K and removed income gating. Redemption rate jumped from 7.0% to 10.9% as commercially-insured patients enrolled at higher rates.",
+      taggedBy: "R. Singh",
+      taggedAtLabel: "9/2/2025",
+      confidence: "High",
+      isMethodologyChange: false,
+      recurring: true,
+    },
+    {
+      eventId: "BE-2025-ONCS-001",
+      eventType: "Methodology Recalibration / Lag-Curve Update",
+      eventMonth: 24, // Dec 2025
+      eventDateLabel: "December 15, 2025",
+      productCode: "ONCS",
+      reserveCategory: "Medicaid_Rebates",
+      source: "Internal Methodology Log",
+      sourceRef: "ML-2025-ONCS-LAG-01",
+      description: "Late-arriving Medicaid FFS claims for months 18–22 resolved at lower-than-accrued rates following the post-340B-surge conservative bias. Lag-curve assumption updated for prospective accruals; effective Keytruda Medicaid URA settled at 5.9% vs the 9.0% accrual carry.",
+      taggedBy: "K. Patel",
+      taggedAtLabel: "12/15/2025",
+      confidence: "High",
+      isMethodologyChange: true, // surfaced in Exec Summary methodology consistency callout
+      recurring: false,
+    },
+    {
+      // Recurring methodology change tagged in Q2 2025. This is what makes
+      // the Q3 2025 audit pack carry an honest "methodology consistency"
+      // disclosure (carry-forward effect from prior quarter).
+      eventId: "BE-2025-IMMU-002",
+      eventType: "Methodology Recalibration / Accrual Basis Change",
+      eventMonth: 18, // Jun 2025 (Q2 2025)
+      eventDateLabel: "June 1, 2025",
+      productCode: "IMMU",
+      reserveCategory: "Wholesaler_Fees",
+      source: "Internal Methodology Log",
+      sourceRef: "ML-2025-IMMU-WSF-Q2",
+      description: "Dupixent wholesaler-fee accrual basis changed from invoice-date to ship-date recognition following the Q2 close-process review. Adjustment is recurring and carries forward into subsequent quarters until next methodology re-review.",
+      taggedBy: "K. Patel",
+      taggedAtLabel: "6/12/2025",
+      confidence: "High",
+      isMethodologyChange: true,
+      recurring: true,
+    },
+    {
+      eventId: "BE-2025-NEUR-001",
+      eventType: "Statutory Recalculation (Best Price)",
+      eventMonth: 20, // Aug 2025
+      eventDateLabel: "August 1, 2025",
+      productCode: "NEUR",
+      reserveCategory: "Medicaid_Rebates",
+      source: "Regulatory Filing",
+      sourceRef: "FDA-OCREVUS-SPMS-EXP-2025",
+      description: "FDA approved Ocrevus for secondary-progressive MS, triggering a Best Price recalculation under §1927(c)(1) that captured deeper specialty-payer discounts. Ocrevus URA stepped from 12.0% to 21.6% with a one-time true-up applied this period.",
+      taggedBy: "J. Lee",
+      taggedAtLabel: "8/8/2025",
+      confidence: "High",
+      isMethodologyChange: false,
+      recurring: true,
+    },
+  ];
+
+  const eventRows = [];
+  for (const e of eventDefs) {
+    const alertId = await findAlertId(e.productCode, e.reserveCategory, e.eventMonth);
+    eventRows.push({
+      ...e,
+      linkedAlertIds: alertId ? String(alertId) : "",
+    });
+  }
+  await db.insert(businessEventsTable).values(eventRows);
+  logger.info({ count: eventRows.length }, "Business events seeded");
+
+  // ────────────────────────────────────────────────────────────────────────
+  // Multi-step approval trail — every approved quarter gets the same shape
+  // (Sr Analyst recommends → Sr Analyst concurs → VP approves), reading as
+  // enterprise governance instead of a single-approver startup pattern.
+  // ────────────────────────────────────────────────────────────────────────
+  await db.delete(decisionReviewsTable);
+  const reviewSeed = [
+    { quarter: "2025-Q2", base: new Date("2025-07-09T13:30:00Z") },
+    { quarter: "2025-Q3", base: new Date("2025-10-07T13:30:00Z") },
+  ];
+  const reviewRows = reviewSeed.flatMap(({ quarter, base }) => {
+    const day1 = new Date(base);
+    const day1b = new Date(base.getTime() + 2.5 * 60 * 60 * 1000);
+    const day3 = new Date(base.getTime() + 5 * 24 * 60 * 60 * 1000);
+    return [
+      {
+        quarter,
+        reviewerName: "K. Patel",
+        reviewerRole: "Sr. Reserves Analyst — Medicaid",
+        action: "RECOMMENDED",
+        comments: "Variance attribution reviewed. Drivers reconcile to underlying business events. Recommend VP approval.",
+        reviewedAt: day1,
+        sequence: 1,
+      },
+      {
+        quarter,
+        reviewerName: "J. Lee",
+        reviewerRole: "Sr. Reserves Analyst — Federal",
+        action: "CONCURRED",
+        comments: "340B and Part D portions verified against CMS and contract data. Concur with recommended adjustment.",
+        reviewedAt: day1b,
+        sequence: 2,
+      },
+      {
+        quarter,
+        reviewerName: "M. Chen",
+        reviewerRole: "VP Finance",
+        action: "APPROVED",
+        comments: "Approved for booking. Materiality threshold met; methodology disclosures in order.",
+        reviewedAt: day3,
+        sequence: 3,
+      },
+    ];
+  });
+  await db.insert(decisionReviewsTable).values(reviewRows);
+  logger.info({ count: reviewRows.length }, "Decision review trail seeded");
 
   // Mark as seeded
   await db.delete(seededTable);

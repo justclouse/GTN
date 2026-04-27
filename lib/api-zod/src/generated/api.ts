@@ -694,6 +694,19 @@ export const GetQuarterlyReviewResponse = zod.object({
 });
 
 /**
+ * @summary Get the full audit-grade evidence pack for a quarter
+ */
+export const GetAuditPackParams = zod.object({
+  quarter: zod.coerce.string(),
+});
+
+export const GetAuditPackResponse = zod
+  .record(zod.string(), zod.unknown())
+  .describe(
+    "Full audit-grade evidence pack — schema is loosely typed; see the api-server route for the canonical shape.",
+  );
+
+/**
  * @summary Approve and record the quarterly reserve decision
  */
 export const ApproveQuarterlyDecisionParams = zod.object({

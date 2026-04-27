@@ -520,6 +520,13 @@ export interface AINarrative {
   model: string;
 }
 
+/**
+ * Full audit-grade evidence pack — schema is loosely typed; see the api-server route for the canonical shape.
+ */
+export interface AuditPack {
+  [key: string]: unknown;
+}
+
 export interface ScenarioCommentaryInput {
   scenarioResult: ScenarioResult;
 }

@@ -354,6 +354,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /quarterly-review/{quarter}/audit-pack:
+    get:
+      operationId: getAuditPack
+      tags: [quarterly-review]
+      summary: Get the full audit-grade evidence pack for a quarter
+      parameters:
+        - name: quarter
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Audit pack
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditPack"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /quarterly-review/{quarter}/approve:
     post:
       operationId: approveQuarterlyDecision
@@ -1427,6 +1452,10 @@ components:
         - generatedAt
         - model
 
+    AuditPack:
+      type: object
+      additionalProperties: true
+      description: Full audit-grade evidence pack — schema is loosely typed; see the api-server route for the canonical shape.
     ScenarioCommentaryInput:
       type: object
       properties:
