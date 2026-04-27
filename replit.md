@@ -50,5 +50,29 @@ Pharma finance gross-to-net reserves monitoring tool. 4 fake drugs (ONCS, CARD, 
 - Routes: GET /api/quarterly-review/quarters, GET /api/quarterly-review/:quarter, POST /api/quarterly-review/:quarter/approve.
 - Frontend uses Tanstack Query — approve mutation invalidates the quarters list to keep the audit log fresh.
 
+### Audit Pack (/audit-pack/:quarter)
+The audit pack is the VP/auditor-defensible export of an approved quarterly decision. It pulls every figure from the deterministic engine and offers an LLM-polished narrative on top. Available for approved quarters (Q2 + Q3 2025).
+
+**Structure (in order):**
+- **Decision Card** — 3-line hero (Action / Driver / Risk) shown above § 1.
+- **§§ 1–4**: Document header, Executive Summary (with materiality, methodology consistency, decision confidence, **Scenario Framing** Base/Conservative/Aggressive ±20%, **Signal Lag** median months from event detection to GTN signal), Portfolio Position, Variance Decomposition.
+- **§§ 5–9**: Material Alerts (each card now carries a **Forward Risk** badge — Structural / One-time / Volatile — and a **Signal Lag** chip when linked to a tagged business event), Written Rationale, Methodology, Approval Trail, Subsequent Events.
+- **§ 10**: Forward-Looking Projection — per-driver Q+1 impact = currentDollars × structuralWeight, where structuralWeight is the dollar-weighted share of material variance whose linked event is recurring. Confidence: ≥70% structural → High, 30–70% → Medium, <30% → Low.
+- **§ 11**: Evidence Index (last; serves as appendix).
+
+**Materiality logic** — OR of three thresholds: $1M absolute, 5% of reserves, $5M single-event. Triggers are surfaced explicitly via `triggerReasons[]` array so the prose can honestly say "Triggers ... because total variance $X ≥ threshold; largest single event $Y ≥ threshold".
+
+**Forward-looking risk classifier** (per material alert):
+- *Structural* — linked event is recurring (rate impact persists into future quarters)
+- *One-time* — linked event is non-recurring (true-up / discrete event)
+- *Volatile* — no linked event (variance arrived without identifiable structural driver)
+- Event lookup uses a 12-month window ending at quarter end — this catches **carry-forward events** detected in prior quarters that still drive current-quarter signals (auditor-relevant case).
+
+**LLM polish guard** (in `validateLlmPreservation`):
+- *Forward direction*: every signed dollar amount, percentage, product name, and category name in the deterministic draft must appear in the polished output with the **same sign** (1% tolerance on dollars, 0.05pp on percentages). Catches silent omission and sign flips.
+- *Symmetric direction*: every polished dollar amount must trace to a draft amount by **absolute value** (sign tolerated). Allows the LLM to render "reduction of $7.50M" as "-$7.50M" stylistically without rejecting valid polishes.
+- Action verbs (INCREASE / RELEASE) are independently enforced via the prompt and the structured executive-summary section.
+- On failure, falls back to deterministic draft and surfaces the reason in `metadata.llmFallbackReason`.
+
 ### Re-seeding the demo
-Seeding is gated by the `seeded` table. To force a re-seed: `DELETE FROM seeded;` then restart the api-server workflow.
+Seeding is gated by the `seeded` table. To force a re-seed: `DELETE FROM seeded;` then restart the api-server workflow. Current SEED_VERSION = v7.

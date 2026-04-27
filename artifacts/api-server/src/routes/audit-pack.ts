@@ -104,11 +104,13 @@ function composeDraftRationale(args: {
   materialAlerts: Array<{ productName: string; readableCategory: string; monthLabel: string; varianceDollars: number; eventDescription: string | null }>;
   methodologyConsistency: { consistent: boolean; changedCategories: Array<{ category: string; eventId: string; description: string }> };
   materialityTriggered: boolean;
+  materialityTriggerReasons: string[];
 }): string {
   const {
     quarterLabel, action, totalVariance, totalReservesActual,
     totalReservesForecast, netSalesActual, netSalesForecast,
-    decomposition, materialAlerts, methodologyConsistency, materialityTriggered,
+    decomposition, materialAlerts, methodologyConsistency,
+    materialityTriggered, materialityTriggerReasons,
   } = args;
   const directionWord = action === "INCREASE" ? "increase" : action === "RELEASE" ? "release" : "no change";
   const netSalesImpact = -totalVariance;
@@ -117,13 +119,19 @@ function composeDraftRationale(args: {
   const second = decomposition[1];
   const topAlerts = materialAlerts.slice(0, 3);
 
+  // Honest materiality wording: when triggered, list which threshold(s)
+  // fired. Avoid the prior wording bug where a $7.5M swing was reported
+  // as "not triggered" because pct-of-reserves stayed under 5%.
+  const materialitySentence = materialityTriggered
+    ? `The materiality test under the Reserve Adjustment Materiality Policy §3.2 is triggered for this period (${materialityTriggerReasons.join("; ")}).`
+    : `The materiality test under the Reserve Adjustment Materiality Policy §3.2 is not triggered for this period (no individual threshold met).`;
+
   const para1 =
     `For ${quarterLabel}, the deterministic reserve engine computed a net reserve ${directionWord} of ${formatM(Math.abs(totalVariance))}, ` +
     `moving the portfolio from a forecast reserve position of ${formatM(totalReservesForecast)} to a closing actual reserve position of ${formatM(totalReservesActual)}. ` +
     `The corresponding ${quarterLabel} net sales impact is a ${netSalesImpactWord} of ${formatM(Math.abs(netSalesImpact))}, ` +
     `taking net sales from a forecast of ${formatM(netSalesForecast)} to an actual of ${formatM(netSalesActual)}. ` +
-    `The materiality test under the Reserve Adjustment Materiality Policy §3.2 ` +
-    `${materialityTriggered ? "is triggered" : "is not triggered"} for this period.`;
+    materialitySentence;
 
   const driverLine = top
     ? `The dominant driver of the variance is ${top.label.toLowerCase()} at ${formatM(top.dollars)} ` +
@@ -221,17 +229,44 @@ function validateLlmPreservation(
 
   const draftValues = moneyValuesIn(draft);
   const polishedValues = moneyValuesIn(polished);
+
+  // Forward check: every signed draft figure must appear with the same sign
+  // in the polished output. This blocks the LLM from silently dropping or
+  // sign-flipping a deterministic figure.
   for (const dv of draftValues) {
     if (!polishedValues.some((pv) => valuesClose(pv, dv))) {
       return { ok: false, reason: `dollar value ${formatVal(dv)} present in draft but missing from polished output` };
     }
   }
-  // No new figures invented (each polished figure must trace to a draft figure)
+  // Symmetric check: every polished figure must trace to a draft figure.
+  // Allow ABSOLUTE-VALUE match here (sign tolerated). Rationale: the draft
+  // often writes "a reduction of $7.50M" (unsigned magnitude with a
+  // directional verb), and the LLM may render it as "-$7.50M" (signed
+  // numeric form). Both convey the same fact. The forward check above
+  // ensures the deterministic sign is still preserved where written.
+  // The action verb (INCREASE / RELEASE) is independently enforced via
+  // the explicit prompt instruction and the executive-summary section.
+  const valuesCloseAbs = (a: number, b: number) => {
+    const A = Math.abs(a), B = Math.abs(b);
+    const tol = Math.max(A, B) * 0.01;
+    return Math.abs(A - B) <= tol;
+  };
   for (const pv of polishedValues) {
-    if (!draftValues.some((dv) => valuesClose(dv, pv))) {
+    if (!draftValues.some((dv) => valuesCloseAbs(dv, pv))) {
       return { ok: false, reason: `dollar value ${formatVal(pv)} appears in polished output but is not in the deterministic draft` };
     }
   }
+  // Note on the symmetric direction: we deliberately do NOT count
+  // occurrences. The integrity invariant is "no NEW VALUES" — if the LLM
+  // mentions $7.50M four times where the draft mentioned it three times,
+  // that is stylistic repetition, not factual invention. The forward
+  // direction above (sign-strict, every draft figure must appear) is the
+  // protection against silent omission or sign flip; the symmetric
+  // absolute-value check above is the protection against fabricated
+  // magnitudes. Together they bound the LLM's freedom to numeric
+  // *style* without granting it freedom over numeric *substance*.
+  // The action verb (INCREASE / RELEASE) is enforced separately via the
+  // prompt and the structured executive-summary section.
 
   // Percent figures — compare numeric values with 0.05pp tolerance, both ways
   const pctValues = (text: string): number[] => {
@@ -367,24 +402,105 @@ async function buildAuditPack(quarter: string): Promise<any | null> {
     }))
     .sort((a, b) => Math.abs(b.varianceDollars) - Math.abs(a.varianceDollars));
 
+  // Build a quick lookup so each material alert can find its tagged
+  // business event (if any) — we use this for both the signal-lag metric
+  // and the forward-looking risk classification below.
+  // (We have to do this BEFORE materialAlerts because we need
+  // event metadata at row-build time, but we don't have the events
+  // array yet — so we pull a raw events query here.)
+  // IMPORTANT: query a wider 12-month window ending at this quarter's end,
+  // not just the current quarter. Auditor-relevant carry-forward case:
+  // a recurring event detected last quarter (eventMonth in Q-1) still
+  // generates GTN signal in Q. If we only looked at events with
+  // eventMonth in [startMonth, endMonth] we would miss those carry-
+  // forwards entirely and falsely classify them as "Volatile".
+  const lookupWindowStart = startMonth - 12;
+  const eventsForLookupRaw = await db
+    .select()
+    .from(businessEventsTable)
+    .where(and(
+      gte(businessEventsTable.eventMonth, lookupWindowStart),
+      lte(businessEventsTable.eventMonth, endMonth),
+    ));
+  // The current quarter's alert IDs — restrict the link map to this set
+  // so a stale prior-quarter event linkage cannot accidentally claim a
+  // current alert that no longer references it.
+  const currentQuarterAlertIds = new Set(alerts.map((a) => a.id));
+  const eventByAlertId = new Map<number, typeof eventsForLookupRaw[number]>();
+  for (const ev of eventsForLookupRaw) {
+    for (const idStr of ev.linkedAlertIds.split(",").filter(Boolean)) {
+      const id = parseInt(idStr, 10);
+      if (Number.isNaN(id) || !currentQuarterAlertIds.has(id)) continue;
+      // If multiple events claim the same alert, prefer the most recent.
+      const existing = eventByAlertId.get(id);
+      if (!existing || ev.eventMonth > existing.eventMonth) {
+        eventByAlertId.set(id, ev);
+      }
+    }
+  }
+
+  // Forward-looking risk classifier per alert.
+  //   Structural — linked event is recurring (rate change persists into future quarters)
+  //   One-time   — linked event is non-recurring (true-up / discrete event)
+  //   Volatile   — no linked event explanation; variance arrived without an
+  //                identifiable structural driver (mix-dependent, residual)
+  const classifyForwardRisk = (
+    ev: typeof eventsForLookupRaw[number] | undefined,
+  ): { kind: "Structural" | "One-time" | "Volatile"; rationale: string } => {
+    if (!ev) {
+      return {
+        kind: "Volatile",
+        rationale: "No linked business event — variance did not trace to an identified structural driver.",
+      };
+    }
+    if (ev.recurring) {
+      return {
+        kind: "Structural",
+        rationale: ev.isMethodologyChange
+          ? `Recurring methodology change (${ev.eventId}) — rate impact persists into future quarters.`
+          : `Recurring driver (${ev.eventId}) — effect persists into future quarters.`,
+      };
+    }
+    return {
+      kind: "One-time",
+      rationale: `Non-recurring event (${ev.eventId}) — discrete impact, not expected to repeat.`,
+    };
+  };
+
   // Material alerts table — surface only the ones that drove the action
-  const materialAlerts = alerts.map((a) => ({
-    id: a.id,
-    productCode: a.productCode,
-    productName: a.productName,
-    reserveCategory: a.reserveCategory,
-    readableCategory: readableCategory(a.reserveCategory),
-    monthLabel: a.monthLabel,
-    varianceDollars: a.varianceDollars,
-    variancePct: a.variancePct,
-    severity: a.severity,
-    eventType: a.eventType,
-    eventDescription: a.eventDescription,
-    rateChangeReason: a.rateChangeReason,
-    rateDriftType: a.rateDriftType,
-    recommendedAction: a.varianceDollars > 0 ? "INCREASE" : "RELEASE",
-    recommendedDollars: Math.abs(a.varianceDollars),
-  }));
+  const materialAlerts = alerts.map((a) => {
+    const linkedEvent = eventByAlertId.get(a.id);
+    // Signal lag in months from event detection to alert period.
+    // Negative = event detected after the alert period (rare, would indicate
+    // late tagging); positive = event happened before alert period closed.
+    const signalLagMonths = linkedEvent
+      ? a.month - linkedEvent.eventMonth
+      : null;
+    const forwardRisk = classifyForwardRisk(linkedEvent);
+    return {
+      id: a.id,
+      month: a.month,
+      productCode: a.productCode,
+      productName: a.productName,
+      reserveCategory: a.reserveCategory,
+      readableCategory: readableCategory(a.reserveCategory),
+      monthLabel: a.monthLabel,
+      varianceDollars: a.varianceDollars,
+      variancePct: a.variancePct,
+      severity: a.severity,
+      eventType: a.eventType,
+      eventDescription: a.eventDescription,
+      rateChangeReason: a.rateChangeReason,
+      rateDriftType: a.rateDriftType,
+      recommendedAction: a.varianceDollars > 0 ? "INCREASE" : "RELEASE",
+      recommendedDollars: Math.abs(a.varianceDollars),
+      linkedEventId: linkedEvent?.eventId ?? null,
+      linkedEventDateLabel: linkedEvent?.eventDateLabel ?? null,
+      signalLagMonths,
+      forwardLookingRisk: forwardRisk.kind,
+      forwardLookingRationale: forwardRisk.rationale,
+    };
+  });
 
   // Pull business events tied to this quarter (event_month inside the range).
   // We also separately pull recurring methodology changes from the prior
@@ -454,15 +570,41 @@ async function buildAuditPack(quarter: string): Promise<any | null> {
     sequence: r.sequence,
   }));
 
-  // Materiality test (placeholder threshold: $1M and 5%)
+  // Materiality test — three independent OR-thresholds.
+  //   $1M absolute (small portfolio movements still warrant disclosure)
+  //   5% of reserves (large pct movement matters even at low absolute)
+  //   $5M single event (a single material event is auditable on its own
+  //                     even when net portfolio movement is small)
+  // Standard finance materiality is OR, not AND. The prior AND logic
+  // produced inconsistent disclosures: a $7.5M swing on a $1.36B reserve
+  // base reads as "not material" because 0.55% < 5%, even though it
+  // clearly clears the absolute threshold by 7.5×.
   const materialityDollarThreshold = 1_000_000;
   const materialityPctThreshold = 5;
+  const materialitySingleEventThreshold = 5_000_000;
   const variancePctOfReserves = totalReservesForecast > 0
     ? Math.abs(totalVariance) / totalReservesForecast * 100
     : 0;
-  const materialityTriggered =
-    Math.abs(totalVariance) >= materialityDollarThreshold &&
-    variancePctOfReserves >= materialityPctThreshold;
+  const largestSingleEventDollars = materialAlerts.length > 0
+    ? Math.max(...materialAlerts.map((a) => Math.abs(a.varianceDollars)))
+    : 0;
+  const materialityTriggerReasons: string[] = [];
+  if (Math.abs(totalVariance) >= materialityDollarThreshold) {
+    materialityTriggerReasons.push(
+      `total variance ${formatM(Math.abs(totalVariance))} ≥ ${formatM(materialityDollarThreshold)} absolute threshold`,
+    );
+  }
+  if (variancePctOfReserves >= materialityPctThreshold) {
+    materialityTriggerReasons.push(
+      `variance ${variancePctOfReserves.toFixed(2)}% ≥ ${materialityPctThreshold}% of reserves threshold`,
+    );
+  }
+  if (largestSingleEventDollars >= materialitySingleEventThreshold) {
+    materialityTriggerReasons.push(
+      `largest single event ${formatM(largestSingleEventDollars)} ≥ ${formatM(materialitySingleEventThreshold)} single-event threshold`,
+    );
+  }
+  const materialityTriggered = materialityTriggerReasons.length > 0;
 
   // Methodology consistency: an auditor wants to know whether the methodology
   // used to compute reserves this quarter differs from the methodology used
@@ -516,7 +658,135 @@ async function buildAuditPack(quarter: string): Promise<any | null> {
     materialAlerts,
     methodologyConsistency,
     materialityTriggered,
+    materialityTriggerReasons,
   });
+
+  // ────────────────────────────────────────────────────────────────────────
+  // Decision Card — the 3-line at-a-glance summary at the top of the pack.
+  // ACTION · DRIVER · RISK. All values traced from sections below.
+  // ────────────────────────────────────────────────────────────────────────
+  const topDriver = decomposition[0];
+  const hasStructural = materialAlerts.some((a) => a.forwardLookingRisk === "Structural");
+  const hasMethodologyChange = methodologyConsistency.changedCategories.length > 0;
+  const decisionCard = {
+    actionLine: action === "NO_CHANGE"
+      ? "No change"
+      : `${action === "INCREASE" ? "Increase" : "Release"} ${formatM(Math.abs(totalVariance))}`,
+    driverLine: topDriver
+      ? `${topDriver.label} (${formatM(topDriver.dollars)}, ${topDriver.pctOfTotal.toFixed(0)}% of net movement)`
+      : "No material driver identified",
+    riskLine: (() => {
+      const level = hasMethodologyChange || largestSingleEventDollars >= 8_000_000
+        ? "High"
+        : materialityTriggered
+          ? "Medium"
+          : "Low";
+      const qualifier = hasMethodologyChange
+        ? "methodology change disclosed"
+        : hasStructural
+          ? "structural driver — exposure persists into next quarter"
+          : "one-time / volatile drivers — limited forward exposure";
+      return `${level} — ${qualifier}`;
+    })(),
+  };
+
+  // ────────────────────────────────────────────────────────────────────────
+  // Scenario framing — how a Director would frame the recommendation
+  // for a VP / CFO. Base is the engine recommendation; Conservative
+  // adds a 20% buffer to absorb forward-looking structural exposure;
+  // Aggressive removes 20% assuming one-time drivers don't persist.
+  // ────────────────────────────────────────────────────────────────────────
+  const scenarios = [
+    {
+      name: "Base",
+      adjustmentDollars: totalVariance,
+      riskLabel: "Medium",
+      note: "Engine recommendation as computed by the deterministic decomposition. Reflects the actual variance landed in this quarter.",
+    },
+    {
+      name: "Conservative",
+      adjustmentDollars: totalVariance >= 0
+        ? totalVariance * 1.20
+        : totalVariance * 0.80, // for releases, conservative = release LESS
+      riskLabel: "Low risk of under-accrual",
+      note: "+20% buffer on the base adjustment to absorb forward-looking structural exposure (recurring drivers carrying into Q+1).",
+    },
+    {
+      name: "Aggressive",
+      adjustmentDollars: totalVariance >= 0
+        ? totalVariance * 0.80
+        : totalVariance * 1.20, // for releases, aggressive = release MORE
+      riskLabel: "Higher risk of reversal",
+      note: "−20% from base. Assumes volatile / one-time drivers do not persist; carries reversal risk if structural exposure re-emerges.",
+    },
+  ];
+
+  // ────────────────────────────────────────────────────────────────────────
+  // Forward-looking projection — for each driver in the decomposition,
+  // estimate the Q+1 impact based on the share of variance that is
+  // structural (recurring). Confidence comes from how concentrated the
+  // structural share is. One-time / volatile drivers are not projected.
+  // ────────────────────────────────────────────────────────────────────────
+  const totalAbsVariance = materialAlerts.reduce((s, a) => s + Math.abs(a.varianceDollars), 0);
+  const structuralAbsVariance = materialAlerts
+    .filter((a) => a.forwardLookingRisk === "Structural")
+    .reduce((s, a) => s + Math.abs(a.varianceDollars), 0);
+  const oneTimeAbsVariance = materialAlerts
+    .filter((a) => a.forwardLookingRisk === "One-time")
+    .reduce((s, a) => s + Math.abs(a.varianceDollars), 0);
+  const volatileAbsVariance = materialAlerts
+    .filter((a) => a.forwardLookingRisk === "Volatile")
+    .reduce((s, a) => s + Math.abs(a.varianceDollars), 0);
+  const structuralWeight = totalAbsVariance > 0 ? structuralAbsVariance / totalAbsVariance : 0;
+  const projectionConfidence = structuralWeight >= 0.7
+    ? "High"
+    : structuralWeight >= 0.3
+      ? "Medium"
+      : "Low";
+  const projectedDrivers = decomposition.map((d) => {
+    // Q+1 impact = current driver × structural share. The intuition: only the
+    // part of this quarter's variance that came from a recurring driver is
+    // expected to repeat next quarter.
+    const projectedDollars = d.dollars * structuralWeight;
+    return {
+      key: d.key,
+      label: d.label,
+      currentDollars: d.dollars,
+      projectedQ1Dollars: projectedDollars,
+      confidence: projectionConfidence,
+    };
+  });
+  const forwardProjection = {
+    methodology:
+      "For each variance driver, the projected Q+1 impact is computed as (current quarter driver) × (structural share of this quarter's material variance). " +
+      "Structural share is the dollar-weighted fraction of material alerts whose linked business event is recurring. " +
+      "This applies a single portfolio-level confidence multiplier to every driver — drivers are NOT individually classified as structural or one-time, " +
+      "because the four-effect bridge (volume × price × mix × rate) decomposes the variance mathematically and does not carry per-driver event linkage. " +
+      "When the structural share is low, every projected driver is correspondingly attenuated; when it is high, every driver carries forward at near-full magnitude.",
+    structuralShare: structuralWeight,
+    structuralAbsVariance,
+    oneTimeAbsVariance,
+    volatileAbsVariance,
+    totalAbsVariance,
+    projectionConfidence,
+    confidenceRule:
+      "Structural share ≥ 70% → High confidence. 30%–70% → Medium. < 30% → Low (most variance was one-time or volatile, so Q+1 carry-over is uncertain).",
+    drivers: projectedDrivers,
+    riskMix: {
+      structuralCount: materialAlerts.filter((a) => a.forwardLookingRisk === "Structural").length,
+      oneTimeCount: materialAlerts.filter((a) => a.forwardLookingRisk === "One-time").length,
+      volatileCount: materialAlerts.filter((a) => a.forwardLookingRisk === "Volatile").length,
+    },
+  };
+
+  // Median signal lag (months) across material alerts that have a tagged event
+  const lagsPositive = materialAlerts
+    .map((a) => a.signalLagMonths)
+    .filter((l): l is number => l !== null && l >= 0)
+    .sort((a, b) => a - b);
+  const medianSignalLagMonths = lagsPositive.length === 0
+    ? null
+    : lagsPositive[Math.floor(lagsPositive.length / 2)];
   let polishedRationale = draftRationale;
   let llmModel: string | null = null;
   let llmStatus: "polished" | "fallback" = "fallback";
@@ -532,7 +802,7 @@ async function buildAuditPack(quarter: string): Promise<any | null> {
         ? `${decomposition[0].label} (${formatM(decomposition[0].dollars)}, ${decomposition[0].pctOfTotal.toFixed(0)}%)`
         : "n/a";
 
-      const userPrompt = `Polish the following draft rationale into 2-3 audit-grade paragraphs suitable for an external-auditor evidence pack. Preserve EVERY dollar amount, percentage, product name, category name, and proper noun exactly. Do not introduce new figures. Keep the same conclusion. Improve flow and tone only.
+      const userPrompt = `Polish the following draft rationale into 2-3 audit-grade paragraphs suitable for an external-auditor evidence pack. Preserve EVERY dollar amount, percentage, product name, category name, and proper noun exactly — INCLUDING the sign of every dollar amount and percentage as written in the draft. If the draft writes a value as $13.38M (positive), do not render it as -$13.38M or ($13.38M) in your polish; if the draft writes -$1.26M, do not render it as $1.26M. Do not introduce new figures. Keep the same conclusion. Improve flow and tone only.
 
 Quarter: ${quarterLabel}
 Net adjustment: ${action} ${formatM(Math.abs(totalVariance))}
@@ -639,6 +909,8 @@ Draft rationale:
       approvalStatus: decision?.status ?? "PENDING",
       approvedAt: decision?.approvedAt?.toISOString() ?? null,
     },
+    // Decision Card — at-a-glance hero shown above the document header.
+    decisionCard,
     // Section 2 — Executive Summary
     executiveSummary: {
       action,
@@ -646,14 +918,25 @@ Draft rationale:
       netSalesImpactDollars: -totalVariance,
       materiality: {
         triggered: materialityTriggered,
+        triggerReasons: materialityTriggerReasons,
         dollarThreshold: materialityDollarThreshold,
         pctThreshold: materialityPctThreshold,
+        singleEventThreshold: materialitySingleEventThreshold,
         actualDollars: Math.abs(totalVariance),
         actualPctOfReserves: variancePctOfReserves,
+        largestSingleEventDollars,
         policyRef: "Reserve Adjustment Materiality Policy §3.2",
       },
       methodologyConsistency,
       decisionConfidence: alerts.length > 0 && Math.abs(totalVariance) > 5_000_000 ? "Medium-High" : "Medium",
+      scenarios,
+      signalLag: {
+        medianMonths: medianSignalLagMonths,
+        sampleSize: lagsPositive.length,
+        note: medianSignalLagMonths === null
+          ? "No tagged business events linked to material alerts this quarter; signal lag not computable."
+          : `Median ${medianSignalLagMonths} month${medianSignalLagMonths === 1 ? "" : "s"} from event detection to GTN signal across ${lagsPositive.length} tagged event${lagsPositive.length === 1 ? "" : "s"}.`,
+      },
       headlineNarrative: draftRationale,
     },
     // Section 3 — Portfolio Position
@@ -726,7 +1009,10 @@ Draft rationale:
       reported: [],
       placeholderText: "None reported between period close and pack generation date.",
     },
-    // Evidence index
+    // Section 10 — Forward-Looking Projection (Q+1 impact estimates)
+    forwardProjection,
+    // Section 11 — Evidence index (was §10; renumbered to keep evidence
+    // index as the closing appendix after the new forward-looking section)
     evidenceIndex,
   };
 }

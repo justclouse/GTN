@@ -20,6 +20,8 @@ import {
   CheckCircle2,
   FileText,
   ClipboardList,
+  TrendingUp,
+  Clock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -156,6 +158,32 @@ export default function AuditPack() {
 
       {/* ── Document body ─────────────────────────────────────────── */}
       <article className="audit-document space-y-6 bg-card p-8 border border-border rounded-md text-foreground print:bg-white print:text-black print:border-0 print:p-0">
+        {/* Decision Card — at-a-glance hero, above the document header.
+            Three lines: Action / Driver / Risk. Mirrors how a Director
+            would brief a VP in 10 seconds. */}
+        {p.decisionCard && (
+          <section
+            className="border-2 border-foreground/30 rounded-md p-4 bg-muted/30 print:bg-white print:border-black"
+            data-testid="card-decision-card"
+          >
+            <h3 className="text-[10px] font-mono uppercase tracking-[0.25em] text-muted-foreground mb-3">Decision Card</h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm font-mono">
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">Action</div>
+                <div className="font-bold text-base" data-testid="text-decision-card-action">{p.decisionCard.actionLine}</div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">Driver</div>
+                <div className="font-medium" data-testid="text-decision-card-driver">{p.decisionCard.driverLine}</div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">Risk</div>
+                <div className="font-medium" data-testid="text-decision-card-risk">{p.decisionCard.riskLine}</div>
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* Section 1 — Document Header */}
         <SectionDivider />
         <header className="space-y-4 text-center">
@@ -220,20 +248,37 @@ export default function AuditPack() {
             label="Materiality Assessment"
             value={
               exec.materiality.triggered ? (
-                <span className="flex items-start gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-green-500 mt-0.5 shrink-0" />
+                <span className="flex items-start gap-2" data-testid="text-materiality-triggered">
+                  <CheckCircle2 className="h-4 w-4 text-green-500 mt-0.5 shrink-0 print:text-black" />
                   <span>
-                    Triggers {exec.materiality.policyRef} (&gt;{fmtDollars(exec.materiality.dollarThreshold)} and &gt;{exec.materiality.pctThreshold}%) —{" "}
-                    actual {fmtDollars(exec.materiality.actualDollars)} / {exec.materiality.actualPctOfReserves.toFixed(1)}%
+                    Triggers {exec.materiality.policyRef}.{" "}
+                    {exec.materiality.triggerReasons && exec.materiality.triggerReasons.length > 0 && (
+                      <span className="text-muted-foreground">
+                        Threshold(s) met: {exec.materiality.triggerReasons.join("; ")}.
+                      </span>
+                    )}
                   </span>
                 </span>
               ) : (
-                <span className="flex items-start gap-2 text-muted-foreground">
-                  <span>Below {exec.materiality.policyRef} threshold (&lt;{fmtDollars(exec.materiality.dollarThreshold)} or &lt;{exec.materiality.pctThreshold}%) — disclosed as supporting context</span>
+                <span className="flex items-start gap-2 text-muted-foreground" data-testid="text-materiality-not-triggered">
+                  <span>
+                    Below all {exec.materiality.policyRef} thresholds — total {fmtDollars(exec.materiality.actualDollars)} / {exec.materiality.actualPctOfReserves.toFixed(2)}% / largest single event {fmtDollars(exec.materiality.largestSingleEventDollars)}. Disclosed as supporting context.
+                  </span>
                 </span>
               )
             }
           />
+          {exec.signalLag && (
+            <MetaRow
+              label="Signal Lag"
+              value={
+                <span className="flex items-start gap-2 text-muted-foreground" data-testid="text-signal-lag">
+                  <Clock className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                  <span>{exec.signalLag.note}</span>
+                </span>
+              }
+            />
+          )}
           <MetaRow
             label="Methodology Consistency"
             value={
@@ -258,6 +303,34 @@ export default function AuditPack() {
           />
           <MetaRow label="Decision Confidence" value={exec.decisionConfidence} />
         </section>
+
+        {/* Scenario framing — Base / Conservative / Aggressive */}
+        {exec.scenarios && exec.scenarios.length > 0 && (
+          <div className="mt-4">
+            <h3 className="text-xs font-mono uppercase tracking-wider text-muted-foreground mb-2">Scenario framing</h3>
+            <table className="w-full text-sm font-mono border-collapse" data-testid="table-scenarios">
+              <thead>
+                <tr className="border-b border-foreground/30">
+                  <th className="text-left py-1.5 px-2 text-[11px] uppercase tracking-wider text-muted-foreground">Scenario</th>
+                  <th className="text-right py-1.5 px-2 text-[11px] uppercase tracking-wider text-muted-foreground">Adjustment</th>
+                  <th className="text-left py-1.5 px-2 text-[11px] uppercase tracking-wider text-muted-foreground">Risk</th>
+                </tr>
+              </thead>
+              <tbody>
+                {exec.scenarios.map((s: any) => (
+                  <tr key={s.name} className="border-b border-border align-top" data-testid={`row-scenario-${s.name.toLowerCase()}`}>
+                    <td className="py-2 px-2 font-bold w-32">{s.name}</td>
+                    <td className="text-right py-2 px-2 w-32">{fmtDollars(s.adjustmentDollars, { signed: true })}</td>
+                    <td className="py-2 px-2">
+                      <div className="font-medium">{s.riskLabel}</div>
+                      <div className="text-[11px] text-muted-foreground italic mt-0.5">{s.note}</div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground border-l-2 border-border pl-4 italic" data-testid="text-headline-narrative">
           {exec.headlineNarrative}
@@ -401,6 +474,34 @@ export default function AuditPack() {
                     {fmtDollars(a.recommendedDollars)}
                   </span>
                 </div>
+                <div>
+                  <span className="text-muted-foreground">Forward risk:</span>{" "}
+                  <span
+                    className={cn(
+                      "inline-block text-[10px] uppercase tracking-wider font-mono px-1.5 py-0.5 border rounded ml-0.5",
+                      a.forwardLookingRisk === "Structural" && "border-orange-500 text-orange-500 print:text-black print:border-black",
+                      a.forwardLookingRisk === "One-time" && "border-green-500 text-green-600 print:text-black print:border-black",
+                      a.forwardLookingRisk === "Volatile" && "border-yellow-500 text-yellow-600 print:text-black print:border-black",
+                    )}
+                    data-testid={`badge-risk-${a.id}`}
+                  >
+                    {a.forwardLookingRisk}
+                  </span>
+                </div>
+                {a.signalLagMonths !== null && a.signalLagMonths !== undefined && a.linkedEventId && (
+                  <div className="col-span-2 text-muted-foreground" data-testid={`text-signal-lag-${a.id}`}>
+                    <Clock className="inline h-3 w-3 mr-1 -mt-0.5" />
+                    Signal landed {a.signalLagMonths === 0
+                      ? "in same month as event"
+                      : `${a.signalLagMonths} month${a.signalLagMonths === 1 ? "" : "s"} after event`}
+                    {" "}({a.linkedEventId} on {a.linkedEventDateLabel})
+                  </div>
+                )}
+                {a.forwardLookingRationale && (
+                  <div className="col-span-2 text-[11px] text-muted-foreground italic mt-1">
+                    {a.forwardLookingRationale}
+                  </div>
+                )}
               </div>
             </div>
           ))}
@@ -550,9 +651,76 @@ export default function AuditPack() {
           <p className="mt-2 text-foreground/90 italic">{p.subsequentEvents.placeholderText}</p>
         </div>
 
-        {/* Evidence index */}
+        {/* Section 10 — Forward-Looking Projection */}
+        {p.forwardProjection && (
+          <>
+            <SectionDivider />
+            <SectionHeading num="10">Forward-Looking Projection — Q+1 Impact</SectionHeading>
+            <div className="mt-3 space-y-3" data-testid="section-forward-projection">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs font-mono">
+                <div className="border border-border rounded p-3">
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Structural share</div>
+                  <div className="text-base font-bold" data-testid="text-structural-share">
+                    {(p.forwardProjection.structuralShare * 100).toFixed(0)}%
+                  </div>
+                  <div className="text-[11px] text-muted-foreground mt-1">
+                    {fmtDollars(p.forwardProjection.structuralAbsVariance)} of {fmtDollars(p.forwardProjection.totalAbsVariance)} material variance is from recurring drivers
+                  </div>
+                </div>
+                <div className="border border-border rounded p-3">
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Projection confidence</div>
+                  <div className="text-base font-bold" data-testid="text-projection-confidence">{p.forwardProjection.projectionConfidence}</div>
+                  <div className="text-[11px] text-muted-foreground mt-1">
+                    Rule: ≥70% structural → High; 30–70% → Medium; &lt;30% → Low
+                  </div>
+                </div>
+                <div className="border border-border rounded p-3">
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Risk mix (alerts)</div>
+                  <div className="text-sm space-y-0.5 mt-0.5">
+                    <div><span className="text-orange-500 print:text-black">Structural:</span> {p.forwardProjection.riskMix.structuralCount}</div>
+                    <div><span className="text-green-600 print:text-black">One-time:</span> {p.forwardProjection.riskMix.oneTimeCount}</div>
+                    <div><span className="text-yellow-600 print:text-black">Volatile:</span> {p.forwardProjection.riskMix.volatileCount}</div>
+                  </div>
+                </div>
+              </div>
+
+              <table className="w-full text-sm font-mono mt-2 border-collapse" data-testid="table-projected-drivers">
+                <thead>
+                  <tr className="border-b border-foreground/30">
+                    <th className="text-left py-1.5 px-2 text-[11px] uppercase tracking-wider text-muted-foreground">Driver</th>
+                    <th className="text-right py-1.5 px-2 text-[11px] uppercase tracking-wider text-muted-foreground">This quarter</th>
+                    <th className="text-right py-1.5 px-2 text-[11px] uppercase tracking-wider text-muted-foreground">Projected Q+1</th>
+                    <th className="text-right py-1.5 px-2 text-[11px] uppercase tracking-wider text-muted-foreground">Confidence</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {p.forwardProjection.drivers.map((d: any) => (
+                    <tr key={d.key} className="border-b border-border" data-testid={`row-projected-${d.key}`}>
+                      <td className="py-1.5 px-2 text-muted-foreground">
+                        <TrendingUp className="inline h-3 w-3 mr-1 -mt-0.5" />
+                        {d.label}
+                      </td>
+                      <td className="text-right py-1.5 px-2">{fmtDollars(d.currentDollars, { signed: true })}</td>
+                      <td className="text-right py-1.5 px-2 font-bold">{fmtDollars(d.projectedQ1Dollars, { signed: true })}</td>
+                      <td className="text-right py-1.5 px-2 text-muted-foreground">{d.confidence}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <p className="text-xs leading-relaxed text-muted-foreground border-l-2 border-border pl-3 italic">
+                <span className="font-semibold not-italic">Methodology:</span> {p.forwardProjection.methodology}
+              </p>
+              <p className="text-xs leading-relaxed text-muted-foreground border-l-2 border-border pl-3 italic">
+                <span className="font-semibold not-italic">Confidence rule:</span> {p.forwardProjection.confidenceRule}
+              </p>
+            </div>
+          </>
+        )}
+
+        {/* Section 11 — Evidence index (last; serves as appendix) */}
         <SectionDivider />
-        <SectionHeading num="10">Evidence Index</SectionHeading>
+        <SectionHeading num="11">Evidence Index</SectionHeading>
         <p className="text-xs text-muted-foreground italic mt-2">Every figure in this pack is sourced from a structured table in the underlying GTN data model. Use this index to trace any number back to its origin.</p>
         <table className="w-full text-xs font-mono mt-3 border-collapse">
           <thead>
