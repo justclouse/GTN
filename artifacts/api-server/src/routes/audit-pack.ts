@@ -122,7 +122,7 @@ function composeDraftRationale(args: {
     `moving the portfolio from a forecast reserve position of ${formatM(totalReservesForecast)} to a closing actual reserve position of ${formatM(totalReservesActual)}. ` +
     `The corresponding ${quarterLabel} net sales impact is a ${netSalesImpactWord} of ${formatM(Math.abs(netSalesImpact))}, ` +
     `taking net sales from a forecast of ${formatM(netSalesForecast)} to an actual of ${formatM(netSalesActual)}. ` +
-    `The materiality test under the Genentech Reserve Adjustment Materiality Policy §3.2 ` +
+    `The materiality test under the Reserve Adjustment Materiality Policy §3.2 ` +
     `${materialityTriggered ? "is triggered" : "is not triggered"} for this period.`;
 
   const driverLine = top
@@ -454,7 +454,7 @@ async function buildAuditPack(quarter: string): Promise<any | null> {
     sequence: r.sequence,
   }));
 
-  // Materiality test (Genentech-flavored placeholder threshold: $1M and 5%)
+  // Materiality test (placeholder threshold: $1M and 5%)
   const materialityDollarThreshold = 1_000_000;
   const materialityPctThreshold = 5;
   const variancePctOfReserves = totalReservesForecast > 0
@@ -650,7 +650,7 @@ Draft rationale:
         pctThreshold: materialityPctThreshold,
         actualDollars: Math.abs(totalVariance),
         actualPctOfReserves: variancePctOfReserves,
-        policyRef: "Genentech Reserve Adjustment Materiality Policy §3.2",
+        policyRef: "Reserve Adjustment Materiality Policy §3.2",
       },
       methodologyConsistency,
       decisionConfidence: alerts.length > 0 && Math.abs(totalVariance) > 5_000_000 ? "Medium-High" : "Medium",
