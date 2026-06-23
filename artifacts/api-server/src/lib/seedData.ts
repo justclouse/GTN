@@ -8,6 +8,8 @@ import {
   reserveDecisionsTable,
   businessEventsTable,
   decisionReviewsTable,
+  decisionOutcomesTable,
+  agentRecommendationsTable,
   seededTable,
 } from "@workspace/db";
 import { eq, and, gte, lte } from "drizzle-orm";
@@ -207,7 +209,12 @@ function seededRng(seed: number): () => number {
 //   UTILIZATION  — true-up of underlying claim/utilization assumptions
 type RateDriftType = "STATUTORY" | "CONTRACT" | "PROGRAM" | "METHODOLOGY" | "MIX" | "UTILIZATION";
 
-const EVENTS: Record<string, Record<string, {type: string; description: string; rateDriftType: RateDriftType; rateChangeReason: string; multipliers: Record<string, number>}>> = {
+// `forecastErrorOverride` lets an event express how badly the standing forecast
+// missed the actual. Default damping is (mult-1)*0.85 (forecast partially
+// anticipated). A full (mult-1) value means the forecast was completely stale
+// (assumption never moved off baseline) — used for the sustained CARD drift so
+// the Sentinel "Sustained Rate Drift" + "Forecast Staleness" checks genuinely fire.
+const EVENTS: Record<string, Record<string, {type: string; description: string; rateDriftType: RateDriftType; rateChangeReason: string; multipliers: Record<string, number>; forecastErrorOverride?: number}>> = {
   ONCS: {
     "9": {
       type: "Specialty Pharmacy Chargeback Catch-Up",
@@ -271,11 +278,30 @@ const EVENTS: Record<string, Record<string, {type: string; description: string; 
     },
     "22": {
       type: "PBM Contract Renewal",
-      description: "Month 22: Commercial rebate rate stepped up from 28% to 34% following PBM contract renewal for preferred formulary tier access. One-time true-up of prior months included. Estimated ~$15M incremental reserve.",
+      description: "Month 22: PBM contract renewal moved Eliquis to Tier-2 preferred formulary. Commercial rebate rate stepped from 14.0% to 17.9% with a retro true-up back to plan-year start. The standing forecast assumption was NOT updated — actuals ran ~390bps over the 14.0% plan rate. Estimated ~$17M incremental reserve.",
       rateDriftType: "CONTRACT",
       rateChangeReason: "PBM contract amendment moved Eliquis from Tier-3 to Tier-2 preferred formulary status effective 1/1. Eliquis's commercial rebate rate stepped from 14.0% to 17.9% with a retro true-up back to plan-year start.",
-      // 1.28x on commercial rebates → ~$15M variance at Eliquis-scale gross
-      multipliers: { Commercial_Rebates: 1.28 }
+      // 1.28x on commercial rebates → actual 17.9%. forecastErrorOverride 0.28
+      // = full miss, so the standing forecast stays at the 14.0% baseline.
+      multipliers: { Commercial_Rebates: 1.28 },
+      forecastErrorOverride: 0.28,
+    },
+    "23": {
+      type: "PBM Contract Renewal (Sustained)",
+      description: "Month 23: Eliquis commercial rebate rate held at the new 17.9% Tier-2 level for a second consecutive month. The forecast assumption still sat at the stale 14.0% plan rate — sustained ~390bps drift, ~$17M further over-accrual vs plan.",
+      rateDriftType: "CONTRACT",
+      rateChangeReason: "Tier-2 PBM rebate economics persisted into month 2. Eliquis commercial rebate rate held at 17.9% while the standing forecast remained unchanged at 14.0% — the assumption is now demonstrably stale.",
+      multipliers: { Commercial_Rebates: 1.28 },
+      forecastErrorOverride: 0.28,
+    },
+    "24": {
+      type: "PBM Contract Renewal (Sustained)",
+      description: "Month 24: Eliquis commercial rebate rate remained at ~17.9% for a third consecutive month. The forecast began catching up (to ~15.5%) but still lagged actuals by ~240bps — the drift is structural, not a one-time true-up.",
+      rateDriftType: "CONTRACT",
+      rateChangeReason: "Third consecutive month at the Tier-2 17.9% level. The forecast partially re-based to ~15.5% but still trails the sustained 17.9% actual — confirming a structural rate step rather than a transient true-up.",
+      // forecaster partially catches up: forecast ~15.5% (override 0.155) → ~240bps residual drift.
+      multipliers: { Commercial_Rebates: 1.28 },
+      forecastErrorOverride: 0.155,
     }
   },
   IMMU: {
@@ -301,7 +327,7 @@ const EVENTS: Record<string, Record<string, {type: string; description: string; 
 // Bump whenever EVENTS, PRODUCTS, channel mixes, base rates, or the
 // reserve_decisions seed payload changes — the seeder uses this to wipe and
 // re-seed instead of returning early.
-const SEED_VERSION = "2026-04-26.v7";
+const SEED_VERSION = "2026-06-23.v8";
 
 export async function seedDatabase(): Promise<void> {
   const existing = await db.select().from(seededTable).limit(1);
@@ -400,7 +426,9 @@ export async function seedDatabase(): Promise<void> {
 
         // Forecast was made 1 month prior with some forecast error
         // Events create forecast errors
-        const forecastError = event?.multipliers?.[cat] ? (event.multipliers[cat] as number - 1) * 0.85 : (rng() - 0.5) * 0.06;
+        const forecastError = event?.multipliers?.[cat]
+          ? (event.forecastErrorOverride ?? (event.multipliers[cat] as number - 1) * 0.85)
+          : (rng() - 0.5) * 0.06;
         const forecast = accrued / (1 + forecastError);
         const variance = accrued - forecast;
         const variancePct = forecast > 0 ? (variance / forecast) * 100 : 0;
@@ -693,6 +721,66 @@ export async function seedDatabase(): Promise<void> {
   });
   await db.insert(decisionReviewsTable).values(reviewRows);
   logger.info({ count: reviewRows.length }, "Decision review trail seeded");
+
+  // ────────────────────────────────────────────────────────────────────────
+  // Outcome Learning Agent — institutional memory. Each prior approved
+  // decision gets a recorded outcome so the agent can score decision quality
+  // and surface "what happened last time we faced a similar drift". Reset the
+  // recommendation status overlay too so the demo starts from a clean slate.
+  // ────────────────────────────────────────────────────────────────────────
+  await db.delete(agentRecommendationsTable);
+  await db.delete(decisionOutcomesTable);
+  await db.insert(decisionOutcomesTable).values([
+    {
+      quarter: "2025-Q2",
+      quarterLabel: "Q2 2025",
+      productCode: "ONCS",
+      productName: "Keytruda",
+      reserveCategory: "340B_Chargebacks",
+      recommendation: "Rebaseline 340B chargeback rate +640bps and book $13.0M incremental accrual following HRSA covered-entity expansion.",
+      approvedAction: "INCREASE",
+      approvedAmountDollars: 13_043_414,
+      approver: "M. Chen, VP Finance",
+      approvalDateLabel: "July 14, 2025",
+      actualOutcome: "Expanded covered-entity volume persisted through Q3-Q4. Realized 340B chargeback rate settled at 28.4% vs the 28.6% rebaselined assumption — the increase was warranted and held.",
+      varianceAfterDecisionBps: -20,
+      decisionQuality: "CORRECT",
+      notes: "Sustained structural shift correctly identified as recurring. Reserve held within 20bps of rebaselined rate in the two quarters after the decision.",
+    },
+    {
+      quarter: "2025-Q3",
+      quarterLabel: "Q3 2025",
+      productCode: "NEUR",
+      productName: "Ocrevus",
+      reserveCategory: "Medicaid_Rebates",
+      recommendation: "Book $8.0M incremental Medicaid reserve and rebaseline URA +960bps after FDA SPMS label expansion triggered a Best Price recalculation.",
+      approvedAction: "INCREASE",
+      approvedAmountDollars: 7_983_217,
+      approver: "M. Chen, VP Finance",
+      approvalDateLabel: "October 12, 2025",
+      actualOutcome: "Best Price recalculation captured a one-time true-up that partially reversed in Q4 as utilization normalized. Realized Medicaid rate came in ~180bps below the rebaselined level — the accrual was modestly conservative.",
+      varianceAfterDecisionBps: -180,
+      decisionQuality: "OVER_RESERVED",
+      notes: "Statutory true-up component should have been split from the recurring rate step; ~$1.3M of the accrual released the following quarter. Lesson: separate one-time true-ups from structural rate changes when sizing the reserve.",
+    },
+    {
+      quarter: "2025-Q3",
+      quarterLabel: "Q3 2025",
+      productCode: "CARD",
+      productName: "Eliquis",
+      reserveCategory: "Medicare_Part_D",
+      recommendation: "Hold Part D rate; treat the Q3 2024 LIS retro catch-up as a non-recurring true-up rather than a rate change.",
+      approvedAction: "NO_CHANGE",
+      approvedAmountDollars: 0,
+      approver: "M. Chen, VP Finance",
+      approvalDateLabel: "October 12, 2025",
+      actualOutcome: "Correct call — the LIS catch-up did not recur. Part D rate reverted to ~6.0% baseline within one month and no rebaseline was needed.",
+      varianceAfterDecisionBps: 5,
+      decisionQuality: "CORRECT",
+      notes: "Good discrimination between a one-time statutory catch-up and a structural rate step. No over-reservation.",
+    },
+  ]);
+  logger.info("Decision outcomes seeded");
 
   // Mark as seeded
   await db.delete(seededTable);

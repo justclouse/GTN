@@ -10,6 +10,14 @@ import ScenarioPlanner from "@/pages/scenario-planner";
 import QuarterlyReview from "@/pages/quarterly-review";
 import AuditPack from "@/pages/audit-pack";
 import About from "@/pages/about";
+import AgentCenter from "@/pages/agents/agent-center";
+import Sentinel from "@/pages/agents/sentinel";
+import Assumptions from "@/pages/agents/assumptions";
+import AssumptionDetail from "@/pages/agents/assumption-detail";
+import RateAdjustment from "@/pages/agents/rate-adjustment";
+import RateDetail from "@/pages/agents/rate-detail";
+import VarianceAttribution from "@/pages/agents/variance-attribution";
+import Outcomes from "@/pages/agents/outcomes";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -30,6 +38,20 @@ function Router() {
         <Route path="/scenario" component={ScenarioPlanner} />
         <Route path="/quarterly-review" component={QuarterlyReview} />
         <Route path="/audit-pack/:quarter" component={AuditPack} />
+        <Route path="/agents" component={AgentCenter} />
+        <Route path="/agents/sentinel" component={Sentinel} />
+        <Route path="/agents/assumptions" component={Assumptions} />
+        <Route
+          path="/agents/assumptions/:productCode/:reserveCategory"
+          component={AssumptionDetail}
+        />
+        <Route path="/agents/rate-adjustment" component={RateAdjustment} />
+        <Route
+          path="/agents/rate-adjustment/:productCode/:reserveCategory"
+          component={RateDetail}
+        />
+        <Route path="/agents/variance-attribution" component={VarianceAttribution} />
+        <Route path="/agents/outcomes" component={Outcomes} />
         <Route path="/about" component={About} />
         <Route component={NotFound} />
       </Switch>

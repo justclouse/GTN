@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Link, useParams, useLocation } from "wouter";
 import {
   useGetAuditPack,
+  getGetAuditPackQueryKey,
   useListQuarters,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -71,7 +72,11 @@ export default function AuditPack() {
   const quarter = params.quarter;
 
   const { data: pack, isLoading, isError, error } = useGetAuditPack(quarter, {
-    query: { enabled: Boolean(quarter), retry: false },
+    query: {
+      enabled: Boolean(quarter),
+      retry: false,
+      queryKey: getGetAuditPackQueryKey(quarter),
+    },
   });
   const { data: quartersList } = useListQuarters();
 

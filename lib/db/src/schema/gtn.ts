@@ -146,6 +146,59 @@ export const insertDecisionReviewSchema = createInsertSchema(decisionReviewsTabl
 export type InsertDecisionReview = z.infer<typeof insertDecisionReviewSchema>;
 export type DecisionReview = typeof decisionReviewsTable.$inferSelect;
 
+// ──────────────────────────────────────────────────────────────────────────
+// Phase 6 — Reserve Intelligence Agents
+// ──────────────────────────────────────────────────────────────────────────
+
+// Rate Adjustment Agent recommendations are COMPUTED live from reserve_data, but
+// the human decision on each recommendation (accept / dismiss / send-for-review)
+// is persisted here as a status overlay keyed by a stable recommendation key
+// (e.g. "CARD|Commercial_Rebates"). On read, the engine recomputes the
+// recommendation and merges the stored status.
+export const agentRecommendationsTable = pgTable("agent_recommendations", {
+  id: serial("id").primaryKey(),
+  recKey: text("rec_key").notNull().unique(), // `${productCode}|${reserveCategory}`
+  productCode: text("product_code").notNull(),
+  reserveCategory: text("reserve_category").notNull(),
+  // OPEN | ACCEPTED | DISMISSED | IN_REVIEW
+  status: text("status").notNull().default("OPEN"),
+  decidedBy: text("decided_by"),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  note: text("note").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const insertAgentRecommendationSchema = createInsertSchema(agentRecommendationsTable).omit({ id: true, createdAt: true });
+export type InsertAgentRecommendation = z.infer<typeof insertAgentRecommendationSchema>;
+export type AgentRecommendation = typeof agentRecommendationsTable.$inferSelect;
+
+// Outcome Learning Agent — institutional memory of reserve decisions and how
+// they turned out. Seeded for prior approved quarters; new approvals append.
+export const decisionOutcomesTable = pgTable("decision_outcomes", {
+  id: serial("id").primaryKey(),
+  quarter: text("quarter").notNull(), // e.g. "2025-Q3"
+  quarterLabel: text("quarter_label").notNull(),
+  productCode: text("product_code").notNull(),
+  productName: text("product_name").notNull(),
+  reserveCategory: text("reserve_category").notNull(),
+  recommendation: text("recommendation").notNull(), // what the agent recommended
+  approvedAction: text("approved_action").notNull(), // INCREASE | RELEASE | NO_CHANGE
+  approvedAmountDollars: real("approved_amount_dollars").notNull(),
+  approver: text("approver").notNull(),
+  approvalDateLabel: text("approval_date_label").notNull(),
+  actualOutcome: text("actual_outcome").notNull(), // narrative of what happened after
+  varianceAfterDecisionBps: real("variance_after_decision_bps").notNull(), // residual drift after the decision
+  // CORRECT | OVER_RESERVED | UNDER_RESERVED | STILL_EVALUATING
+  decisionQuality: text("decision_quality").notNull(),
+  notes: text("notes").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const insertDecisionOutcomeSchema = createInsertSchema(decisionOutcomesTable).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertDecisionOutcome = z.infer<typeof insertDecisionOutcomeSchema>;
+export type DecisionOutcome = typeof decisionOutcomesTable.$inferSelect;
+
 export const seededTable = pgTable("seeded", {
   id: serial("id").primaryKey(),
   done: boolean("done").notNull().default(false),

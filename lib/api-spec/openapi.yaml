@@ -18,6 +18,8 @@ tags:
     description: Scenario planning
   - name: ai
     description: AI narrative generation
+  - name: agents
+    description: Reserve Intelligence Agents (Sentinel, Rate Adjustment, Variance Attribution, Outcome Learning)
 paths:
   /healthz:
     get:
@@ -466,6 +468,217 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AINarrative"
+
+  /agents:
+    get:
+      operationId: getAgentCenter
+      tags: [agents]
+      summary: Agent Center console summary (header KPIs + per-agent status)
+      responses:
+        "200":
+          description: Agent center summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentCenterResult"
+
+  /agents/sentinel:
+    get:
+      operationId: getSentinelFindings
+      tags: [agents]
+      summary: Run the Reserve Sentinel rules engine and return findings
+      responses:
+        "200":
+          description: Sentinel findings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SentinelResult"
+
+  /agents/assumptions:
+    get:
+      operationId: getAssumptionRegistry
+      tags: [agents]
+      summary: Assumption Registry — every reserve-rate assumption with drift + status
+      responses:
+        "200":
+          description: Assumption registry
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AssumptionRow"
+
+  /agents/assumptions/{productCode}/{reserveCategory}:
+    get:
+      operationId: getAssumption
+      tags: [agents]
+      summary: Single assumption detail
+      parameters:
+        - name: productCode
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: reserveCategory
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Assumption
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssumptionRow"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /agents/rate-recommendations:
+    get:
+      operationId: getRateRecommendations
+      tags: [agents]
+      summary: Rate Adjustment Agent — rebaseline recommendations from sustained drift
+      responses:
+        "200":
+          description: Rate recommendations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RateRecommendation"
+
+  /agents/rate-recommendations/{productCode}/{reserveCategory}:
+    get:
+      operationId: getRateRecommendation
+      tags: [agents]
+      summary: Single rate recommendation
+      parameters:
+        - name: productCode
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: reserveCategory
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Rate recommendation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateRecommendation"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /agents/rate-recommendations/{productCode}/{reserveCategory}/decision:
+    post:
+      operationId: decideRateRecommendation
+      tags: [agents]
+      summary: Accept / dismiss / mark in-review a rate recommendation
+      parameters:
+        - name: productCode
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: reserveCategory
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRecommendationStatusBody"
+      responses:
+        "200":
+          description: Updated recommendation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateRecommendation"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /agents/variance-attribution:
+    get:
+      operationId: getVarianceAttributions
+      tags: [agents]
+      summary: Variance Attribution Agent — driver decomposition narratives for a quarter
+      parameters:
+        - name: quarter
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Variance attributions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VarianceAttribution"
+
+  /agents/variance-attribution/{alertId}:
+    get:
+      operationId: getVarianceAttribution
+      tags: [agents]
+      summary: Single alert variance attribution
+      parameters:
+        - name: alertId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Variance attribution
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VarianceAttribution"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /agents/outcomes:
+    get:
+      operationId: getOutcomeLearning
+      tags: [agents]
+      summary: Outcome Learning Agent — past decision outcomes + accuracy stats
+      responses:
+        "200":
+          description: Outcome learning result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutcomeLearningResult"
 
 components:
   schemas:
@@ -1278,6 +1491,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/QuarterAlertSummary"
+        agentFindings:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuarterAgentFinding"
+        decisionHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/DecisionHistoryEntry"
         status:
           type: string
         approvedAt:
@@ -1307,6 +1528,8 @@ components:
         - productBreakdown
         - categoryBreakdown
         - alerts
+        - agentFindings
+        - decisionHistory
         - status
         - alertCount
 
@@ -1463,3 +1686,673 @@ components:
           $ref: "#/components/schemas/ScenarioResult"
       required:
         - scenarioResult
+
+    SentinelEvidenceRow:
+      type: object
+      properties:
+        month:
+          type: integer
+        monthLabel:
+          type: string
+        actualRatePct:
+          type: number
+        forecastRatePct:
+          type: number
+        driftBps:
+          type: number
+        varianceDollars:
+          type: number
+      required:
+        - month
+        - monthLabel
+        - actualRatePct
+        - forecastRatePct
+        - driftBps
+        - varianceDollars
+
+    SentinelFinding:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [SUSTAINED_RATE_DRIFT, MATERIAL_SHOCK, QUARTER_CLOSE_RISK, OFFSET_RISK, FORECAST_STALENESS]
+        typeLabel:
+          type: string
+        severity:
+          type: string
+          enum: [medium, high, critical]
+        productCode:
+          type: ["string", "null"]
+        productName:
+          type: ["string", "null"]
+        reserveCategory:
+          type: ["string", "null"]
+        reserveCategoryLabel:
+          type: ["string", "null"]
+        quarter:
+          type: string
+        title:
+          type: string
+        detail:
+          type: string
+        metricLabel:
+          type: string
+        metricValue:
+          type: string
+        evidence:
+          type: array
+          items:
+            $ref: "#/components/schemas/SentinelEvidenceRow"
+        alertIds:
+          type: array
+          items:
+            type: integer
+        recommendedAction:
+          type: string
+      required:
+        - id
+        - type
+        - typeLabel
+        - severity
+        - productCode
+        - productName
+        - reserveCategory
+        - reserveCategoryLabel
+        - quarter
+        - title
+        - detail
+        - metricLabel
+        - metricValue
+        - evidence
+        - alertIds
+        - recommendedAction
+
+    SentinelResult:
+      type: object
+      properties:
+        findings:
+          type: array
+          items:
+            $ref: "#/components/schemas/SentinelFinding"
+        lastRun:
+          type: string
+        checksRun:
+          type: integer
+        bySeverity:
+          type: object
+          properties:
+            critical:
+              type: integer
+            high:
+              type: integer
+            medium:
+              type: integer
+          required:
+            - critical
+            - high
+            - medium
+      required:
+        - findings
+        - lastRun
+        - checksRun
+        - bySeverity
+
+    AssumptionTrendPoint:
+      type: object
+      properties:
+        month:
+          type: integer
+        monthLabel:
+          type: string
+        driftBps:
+          type: number
+        actualRatePct:
+          type: number
+        forecastRatePct:
+          type: number
+      required:
+        - month
+        - monthLabel
+        - driftBps
+        - actualRatePct
+        - forecastRatePct
+
+    AssumptionRow:
+      type: object
+      properties:
+        key:
+          type: string
+        productCode:
+          type: string
+        productName:
+          type: string
+        reserveCategory:
+          type: string
+        reserveCategoryLabel:
+          type: string
+        currentActualRatePct:
+          type: number
+        currentForecastRatePct:
+          type: number
+        driftBps:
+          type: number
+        status:
+          type: string
+          enum: [STABLE, WATCH, ACTION_NEEDED]
+        statusReason:
+          type: string
+        monthsDrifting:
+          type: integer
+        latestMonth:
+          type: integer
+        latestMonthLabel:
+          type: string
+        quarter:
+          type: string
+        trend:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssumptionTrendPoint"
+      required:
+        - key
+        - productCode
+        - productName
+        - reserveCategory
+        - reserveCategoryLabel
+        - currentActualRatePct
+        - currentForecastRatePct
+        - driftBps
+        - status
+        - statusReason
+        - monthsDrifting
+        - latestMonth
+        - latestMonthLabel
+        - quarter
+        - trend
+
+    RateEvidenceRow:
+      type: object
+      properties:
+        month:
+          type: integer
+        monthLabel:
+          type: string
+        actualRatePct:
+          type: number
+        forecastRatePct:
+          type: number
+        driftBps:
+          type: number
+        varianceDollars:
+          type: number
+        grossSalesDollars:
+          type: number
+      required:
+        - month
+        - monthLabel
+        - actualRatePct
+        - forecastRatePct
+        - driftBps
+        - varianceDollars
+        - grossSalesDollars
+
+    HistoricalComparison:
+      type: object
+      properties:
+        decisionsConsidered:
+          type: integer
+        correct:
+          type: integer
+        overReserved:
+          type: integer
+        underReserved:
+          type: integer
+        lesson:
+          type: ["string", "null"]
+      required:
+        - decisionsConsidered
+        - correct
+        - overReserved
+        - underReserved
+        - lesson
+
+    RateRecommendationEvent:
+      type: object
+      properties:
+        eventId:
+          type: string
+        eventType:
+          type: string
+        description:
+          type: string
+        eventDateLabel:
+          type: string
+        recurring:
+          type: boolean
+      required:
+        - eventId
+        - eventType
+        - description
+        - eventDateLabel
+        - recurring
+
+    RateRecommendation:
+      type: object
+      properties:
+        recKey:
+          type: string
+        productCode:
+          type: string
+        productName:
+          type: string
+        reserveCategory:
+          type: string
+        reserveCategoryLabel:
+          type: string
+        quarter:
+          type: string
+        latestMonthLabel:
+          type: string
+        currentForecastRatePct:
+          type: number
+        realizedRatePct:
+          type: number
+        recommendedRatePct:
+          type: number
+        changeBps:
+          type: number
+        action:
+          type: string
+          enum: [INCREASE, RELEASE]
+        monthsSustained:
+          type: integer
+        catchUpDollars:
+          type: number
+        forwardQuarterlyImpactDollars:
+          type: number
+        netSalesImpactDollars:
+          type: number
+        confidence:
+          type: string
+          enum: [High, Medium, Low]
+        confidenceReason:
+          type: string
+        rationale:
+          type: string
+        evidence:
+          type: array
+          items:
+            $ref: "#/components/schemas/RateEvidenceRow"
+        linkedEvent:
+          oneOf:
+            - $ref: "#/components/schemas/RateRecommendationEvent"
+            - type: "null"
+        historicalComparison:
+          $ref: "#/components/schemas/HistoricalComparison"
+        status:
+          type: string
+          enum: [OPEN, ACCEPTED, DISMISSED, IN_REVIEW]
+        statusBy:
+          type: ["string", "null"]
+        statusNote:
+          type: ["string", "null"]
+        statusAtLabel:
+          type: ["string", "null"]
+      required:
+        - recKey
+        - productCode
+        - productName
+        - reserveCategory
+        - reserveCategoryLabel
+        - quarter
+        - latestMonthLabel
+        - currentForecastRatePct
+        - realizedRatePct
+        - recommendedRatePct
+        - changeBps
+        - action
+        - monthsSustained
+        - catchUpDollars
+        - forwardQuarterlyImpactDollars
+        - netSalesImpactDollars
+        - confidence
+        - confidenceReason
+        - rationale
+        - evidence
+        - linkedEvent
+        - historicalComparison
+        - status
+        - statusBy
+        - statusNote
+        - statusAtLabel
+
+    UpdateRecommendationStatusBody:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [OPEN, ACCEPTED, DISMISSED, IN_REVIEW]
+        decidedBy:
+          type: string
+        note:
+          type: string
+      required:
+        - status
+
+    DriverShare:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        dollars:
+          type: number
+        pctOfTotal:
+          type: number
+      required:
+        - key
+        - label
+        - dollars
+        - pctOfTotal
+
+    VarianceAttribution:
+      type: object
+      properties:
+        alertId:
+          type: integer
+        productCode:
+          type: string
+        productName:
+          type: string
+        reserveCategory:
+          type: string
+        reserveCategoryLabel:
+          type: string
+        monthLabel:
+          type: string
+        quarter:
+          type: string
+        severity:
+          type: string
+        totalVarianceDollars:
+          type: number
+        variancePct:
+          type: number
+        primaryDriver:
+          $ref: "#/components/schemas/DriverShare"
+        secondaryDrivers:
+          type: array
+          items:
+            $ref: "#/components/schemas/DriverShare"
+        offsets:
+          type: array
+          items:
+            $ref: "#/components/schemas/DriverShare"
+        whatHappened:
+          type: string
+        financeInterpretation:
+          type: string
+        recommendedFollowUp:
+          type: string
+        confidence:
+          type: string
+          enum: [High, Medium, Low]
+        rateChangeReason:
+          type: ["string", "null"]
+        rateDriftType:
+          type: ["string", "null"]
+      required:
+        - alertId
+        - productCode
+        - productName
+        - reserveCategory
+        - reserveCategoryLabel
+        - monthLabel
+        - quarter
+        - severity
+        - totalVarianceDollars
+        - variancePct
+        - primaryDriver
+        - secondaryDrivers
+        - offsets
+        - whatHappened
+        - financeInterpretation
+        - recommendedFollowUp
+        - confidence
+        - rateChangeReason
+        - rateDriftType
+
+    OutcomeRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+        quarter:
+          type: string
+        quarterLabel:
+          type: string
+        productCode:
+          type: string
+        productName:
+          type: string
+        reserveCategory:
+          type: string
+        reserveCategoryLabel:
+          type: string
+        recommendation:
+          type: string
+        approvedAction:
+          type: string
+          enum: [INCREASE, RELEASE, NO_CHANGE]
+        approvedAmountDollars:
+          type: number
+        approver:
+          type: string
+        approvalDateLabel:
+          type: string
+        actualOutcome:
+          type: string
+        varianceAfterDecisionBps:
+          type: number
+        decisionQuality:
+          type: string
+          enum: [CORRECT, OVER_RESERVED, UNDER_RESERVED, STILL_EVALUATING]
+        notes:
+          type: string
+      required:
+        - id
+        - quarter
+        - quarterLabel
+        - productCode
+        - productName
+        - reserveCategory
+        - reserveCategoryLabel
+        - recommendation
+        - approvedAction
+        - approvedAmountDollars
+        - approver
+        - approvalDateLabel
+        - actualOutcome
+        - varianceAfterDecisionBps
+        - decisionQuality
+        - notes
+
+    OutcomeStats:
+      type: object
+      properties:
+        total:
+          type: integer
+        correct:
+          type: integer
+        overReserved:
+          type: integer
+        underReserved:
+          type: integer
+        stillEvaluating:
+          type: integer
+        accuracyPct:
+          type: number
+        avgResidualDriftBps:
+          type: number
+      required:
+        - total
+        - correct
+        - overReserved
+        - underReserved
+        - stillEvaluating
+        - accuracyPct
+        - avgResidualDriftBps
+
+    OutcomeLearningResult:
+      type: object
+      properties:
+        outcomes:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutcomeRecord"
+        stats:
+          $ref: "#/components/schemas/OutcomeStats"
+      required:
+        - outcomes
+        - stats
+
+    AgentCard:
+      type: object
+      properties:
+        id:
+          type: string
+          enum: [sentinel, rate-adjustment, variance-attribution, outcome-learning]
+        name:
+          type: string
+        tagline:
+          type: string
+        status:
+          type: string
+          enum: [ATTENTION, ACTIVE, NOMINAL]
+        headline:
+          type: string
+        subline:
+          type: string
+        lastRun:
+          type: string
+      required:
+        - id
+        - name
+        - tagline
+        - status
+        - headline
+        - subline
+        - lastRun
+
+    AgentCenterHeader:
+      type: object
+      properties:
+        openFindings:
+          type: integer
+        criticalFindings:
+          type: integer
+        approvalsNeeded:
+          type: integer
+        assumptionsAtRisk:
+          type: integer
+        materialExposureDollars:
+          type: number
+        decisionAccuracyPct:
+          type: number
+      required:
+        - openFindings
+        - criticalFindings
+        - approvalsNeeded
+        - assumptionsAtRisk
+        - materialExposureDollars
+        - decisionAccuracyPct
+
+    AgentCenterResult:
+      type: object
+      properties:
+        quarter:
+          type: string
+        quarterLabel:
+          type: string
+        lastRun:
+          type: string
+        header:
+          $ref: "#/components/schemas/AgentCenterHeader"
+        agents:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentCard"
+      required:
+        - quarter
+        - quarterLabel
+        - lastRun
+        - header
+        - agents
+
+    QuarterAgentFinding:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        typeLabel:
+          type: string
+        severity:
+          type: string
+        title:
+          type: string
+        productCode:
+          type: ["string", "null"]
+        reserveCategoryLabel:
+          type: ["string", "null"]
+        metricLabel:
+          type: string
+        metricValue:
+          type: string
+      required:
+        - id
+        - type
+        - typeLabel
+        - severity
+        - title
+        - productCode
+        - reserveCategoryLabel
+        - metricLabel
+        - metricValue
+
+    DecisionHistoryEntry:
+      type: object
+      properties:
+        quarter:
+          type: string
+        quarterLabel:
+          type: string
+        action:
+          type: string
+          enum: [INCREASE, RELEASE, NO_CHANGE]
+        status:
+          type: string
+        totalAdjustmentDollars:
+          type: number
+        netSalesImpactDollars:
+          type: number
+        approvedBy:
+          type: ["string", "null"]
+        approvedAt:
+          type: ["string", "null"]
+        rationale:
+          type: string
+      required:
+        - quarter
+        - quarterLabel
+        - action
+        - status
+        - totalAdjustmentDollars
+        - netSalesImpactDollars
+        - approvedBy
+        - approvedAt
+        - rationale

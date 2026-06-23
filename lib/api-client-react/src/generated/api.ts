@@ -18,14 +18,17 @@ import type {
 
 import type {
   AINarrative,
+  AgentCenterResult,
   Alert,
   AlertDetail,
+  AssumptionRow,
   AuditPack,
   ChannelData,
   DashboardData,
   ErrorResponse,
   GetPeriodKpisParams,
   GetTrendDataParams,
+  GetVarianceAttributionsParams,
   HealthStatus,
   HeatmapCell,
   ListAlertsParams,
@@ -33,17 +36,22 @@ import type {
   ListMonthlyDataParams,
   ListReserveDataParams,
   MonthlyData,
+  OutcomeLearningResult,
   PeriodKpis,
   Product,
   QuarterSummary,
   QuarterlyHeatmapCell,
   QuarterlyReview,
+  RateRecommendation,
   ReserveData,
   ScenarioCommentaryInput,
   ScenarioInput,
   ScenarioResult,
+  SentinelResult,
   TrendDataPoint,
   UpdateAlertStatusBody,
+  UpdateRecommendationStatusBody,
+  VarianceAttribution,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -1763,3 +1771,914 @@ export const useGetScenarioCommentary = <
 > => {
   return useMutation(getGetScenarioCommentaryMutationOptions(options));
 };
+
+/**
+ * @summary Agent Center console summary (header KPIs + per-agent status)
+ */
+export const getGetAgentCenterUrl = () => {
+  return `/api/agents`;
+};
+
+export const getAgentCenter = async (
+  options?: RequestInit,
+): Promise<AgentCenterResult> => {
+  return customFetch<AgentCenterResult>(getGetAgentCenterUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAgentCenterQueryKey = () => {
+  return [`/api/agents`] as const;
+};
+
+export const getGetAgentCenterQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAgentCenter>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAgentCenter>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAgentCenterQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAgentCenter>>> = ({
+    signal,
+  }) => getAgentCenter({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAgentCenter>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAgentCenterQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAgentCenter>>
+>;
+export type GetAgentCenterQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Agent Center console summary (header KPIs + per-agent status)
+ */
+
+export function useGetAgentCenter<
+  TData = Awaited<ReturnType<typeof getAgentCenter>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAgentCenter>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAgentCenterQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Run the Reserve Sentinel rules engine and return findings
+ */
+export const getGetSentinelFindingsUrl = () => {
+  return `/api/agents/sentinel`;
+};
+
+export const getSentinelFindings = async (
+  options?: RequestInit,
+): Promise<SentinelResult> => {
+  return customFetch<SentinelResult>(getGetSentinelFindingsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSentinelFindingsQueryKey = () => {
+  return [`/api/agents/sentinel`] as const;
+};
+
+export const getGetSentinelFindingsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSentinelFindings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSentinelFindings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSentinelFindingsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getSentinelFindings>>
+  > = ({ signal }) => getSentinelFindings({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSentinelFindings>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSentinelFindingsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSentinelFindings>>
+>;
+export type GetSentinelFindingsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Run the Reserve Sentinel rules engine and return findings
+ */
+
+export function useGetSentinelFindings<
+  TData = Awaited<ReturnType<typeof getSentinelFindings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSentinelFindings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSentinelFindingsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Assumption Registry — every reserve-rate assumption with drift + status
+ */
+export const getGetAssumptionRegistryUrl = () => {
+  return `/api/agents/assumptions`;
+};
+
+export const getAssumptionRegistry = async (
+  options?: RequestInit,
+): Promise<AssumptionRow[]> => {
+  return customFetch<AssumptionRow[]>(getGetAssumptionRegistryUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAssumptionRegistryQueryKey = () => {
+  return [`/api/agents/assumptions`] as const;
+};
+
+export const getGetAssumptionRegistryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAssumptionRegistry>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAssumptionRegistry>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAssumptionRegistryQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAssumptionRegistry>>
+  > = ({ signal }) => getAssumptionRegistry({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAssumptionRegistry>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAssumptionRegistryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAssumptionRegistry>>
+>;
+export type GetAssumptionRegistryQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Assumption Registry — every reserve-rate assumption with drift + status
+ */
+
+export function useGetAssumptionRegistry<
+  TData = Awaited<ReturnType<typeof getAssumptionRegistry>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAssumptionRegistry>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAssumptionRegistryQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Single assumption detail
+ */
+export const getGetAssumptionUrl = (
+  productCode: string,
+  reserveCategory: string,
+) => {
+  return `/api/agents/assumptions/${productCode}/${reserveCategory}`;
+};
+
+export const getAssumption = async (
+  productCode: string,
+  reserveCategory: string,
+  options?: RequestInit,
+): Promise<AssumptionRow> => {
+  return customFetch<AssumptionRow>(
+    getGetAssumptionUrl(productCode, reserveCategory),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetAssumptionQueryKey = (
+  productCode: string,
+  reserveCategory: string,
+) => {
+  return [`/api/agents/assumptions/${productCode}/${reserveCategory}`] as const;
+};
+
+export const getGetAssumptionQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAssumption>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  productCode: string,
+  reserveCategory: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAssumption>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ??
+    getGetAssumptionQueryKey(productCode, reserveCategory);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAssumption>>> = ({
+    signal,
+  }) =>
+    getAssumption(productCode, reserveCategory, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!(productCode && reserveCategory),
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAssumption>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAssumptionQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAssumption>>
+>;
+export type GetAssumptionQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Single assumption detail
+ */
+
+export function useGetAssumption<
+  TData = Awaited<ReturnType<typeof getAssumption>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  productCode: string,
+  reserveCategory: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAssumption>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAssumptionQueryOptions(
+    productCode,
+    reserveCategory,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Rate Adjustment Agent — rebaseline recommendations from sustained drift
+ */
+export const getGetRateRecommendationsUrl = () => {
+  return `/api/agents/rate-recommendations`;
+};
+
+export const getRateRecommendations = async (
+  options?: RequestInit,
+): Promise<RateRecommendation[]> => {
+  return customFetch<RateRecommendation[]>(getGetRateRecommendationsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetRateRecommendationsQueryKey = () => {
+  return [`/api/agents/rate-recommendations`] as const;
+};
+
+export const getGetRateRecommendationsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getRateRecommendations>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getRateRecommendations>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetRateRecommendationsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getRateRecommendations>>
+  > = ({ signal }) => getRateRecommendations({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getRateRecommendations>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetRateRecommendationsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getRateRecommendations>>
+>;
+export type GetRateRecommendationsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Rate Adjustment Agent — rebaseline recommendations from sustained drift
+ */
+
+export function useGetRateRecommendations<
+  TData = Awaited<ReturnType<typeof getRateRecommendations>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getRateRecommendations>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetRateRecommendationsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Single rate recommendation
+ */
+export const getGetRateRecommendationUrl = (
+  productCode: string,
+  reserveCategory: string,
+) => {
+  return `/api/agents/rate-recommendations/${productCode}/${reserveCategory}`;
+};
+
+export const getRateRecommendation = async (
+  productCode: string,
+  reserveCategory: string,
+  options?: RequestInit,
+): Promise<RateRecommendation> => {
+  return customFetch<RateRecommendation>(
+    getGetRateRecommendationUrl(productCode, reserveCategory),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetRateRecommendationQueryKey = (
+  productCode: string,
+  reserveCategory: string,
+) => {
+  return [
+    `/api/agents/rate-recommendations/${productCode}/${reserveCategory}`,
+  ] as const;
+};
+
+export const getGetRateRecommendationQueryOptions = <
+  TData = Awaited<ReturnType<typeof getRateRecommendation>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  productCode: string,
+  reserveCategory: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getRateRecommendation>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ??
+    getGetRateRecommendationQueryKey(productCode, reserveCategory);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getRateRecommendation>>
+  > = ({ signal }) =>
+    getRateRecommendation(productCode, reserveCategory, {
+      signal,
+      ...requestOptions,
+    });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!(productCode && reserveCategory),
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getRateRecommendation>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetRateRecommendationQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getRateRecommendation>>
+>;
+export type GetRateRecommendationQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Single rate recommendation
+ */
+
+export function useGetRateRecommendation<
+  TData = Awaited<ReturnType<typeof getRateRecommendation>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  productCode: string,
+  reserveCategory: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getRateRecommendation>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetRateRecommendationQueryOptions(
+    productCode,
+    reserveCategory,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Accept / dismiss / mark in-review a rate recommendation
+ */
+export const getDecideRateRecommendationUrl = (
+  productCode: string,
+  reserveCategory: string,
+) => {
+  return `/api/agents/rate-recommendations/${productCode}/${reserveCategory}/decision`;
+};
+
+export const decideRateRecommendation = async (
+  productCode: string,
+  reserveCategory: string,
+  updateRecommendationStatusBody: UpdateRecommendationStatusBody,
+  options?: RequestInit,
+): Promise<RateRecommendation> => {
+  return customFetch<RateRecommendation>(
+    getDecideRateRecommendationUrl(productCode, reserveCategory),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(updateRecommendationStatusBody),
+    },
+  );
+};
+
+export const getDecideRateRecommendationMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof decideRateRecommendation>>,
+    TError,
+    {
+      productCode: string;
+      reserveCategory: string;
+      data: BodyType<UpdateRecommendationStatusBody>;
+    },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof decideRateRecommendation>>,
+  TError,
+  {
+    productCode: string;
+    reserveCategory: string;
+    data: BodyType<UpdateRecommendationStatusBody>;
+  },
+  TContext
+> => {
+  const mutationKey = ["decideRateRecommendation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof decideRateRecommendation>>,
+    {
+      productCode: string;
+      reserveCategory: string;
+      data: BodyType<UpdateRecommendationStatusBody>;
+    }
+  > = (props) => {
+    const { productCode, reserveCategory, data } = props ?? {};
+
+    return decideRateRecommendation(
+      productCode,
+      reserveCategory,
+      data,
+      requestOptions,
+    );
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DecideRateRecommendationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof decideRateRecommendation>>
+>;
+export type DecideRateRecommendationMutationBody =
+  BodyType<UpdateRecommendationStatusBody>;
+export type DecideRateRecommendationMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Accept / dismiss / mark in-review a rate recommendation
+ */
+export const useDecideRateRecommendation = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof decideRateRecommendation>>,
+    TError,
+    {
+      productCode: string;
+      reserveCategory: string;
+      data: BodyType<UpdateRecommendationStatusBody>;
+    },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof decideRateRecommendation>>,
+  TError,
+  {
+    productCode: string;
+    reserveCategory: string;
+    data: BodyType<UpdateRecommendationStatusBody>;
+  },
+  TContext
+> => {
+  return useMutation(getDecideRateRecommendationMutationOptions(options));
+};
+
+/**
+ * @summary Variance Attribution Agent — driver decomposition narratives for a quarter
+ */
+export const getGetVarianceAttributionsUrl = (
+  params?: GetVarianceAttributionsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/agents/variance-attribution?${stringifiedParams}`
+    : `/api/agents/variance-attribution`;
+};
+
+export const getVarianceAttributions = async (
+  params?: GetVarianceAttributionsParams,
+  options?: RequestInit,
+): Promise<VarianceAttribution[]> => {
+  return customFetch<VarianceAttribution[]>(
+    getGetVarianceAttributionsUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetVarianceAttributionsQueryKey = (
+  params?: GetVarianceAttributionsParams,
+) => {
+  return [
+    `/api/agents/variance-attribution`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetVarianceAttributionsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getVarianceAttributions>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetVarianceAttributionsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getVarianceAttributions>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetVarianceAttributionsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getVarianceAttributions>>
+  > = ({ signal }) =>
+    getVarianceAttributions(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getVarianceAttributions>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetVarianceAttributionsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getVarianceAttributions>>
+>;
+export type GetVarianceAttributionsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Variance Attribution Agent — driver decomposition narratives for a quarter
+ */
+
+export function useGetVarianceAttributions<
+  TData = Awaited<ReturnType<typeof getVarianceAttributions>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetVarianceAttributionsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getVarianceAttributions>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetVarianceAttributionsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Single alert variance attribution
+ */
+export const getGetVarianceAttributionUrl = (alertId: number) => {
+  return `/api/agents/variance-attribution/${alertId}`;
+};
+
+export const getVarianceAttribution = async (
+  alertId: number,
+  options?: RequestInit,
+): Promise<VarianceAttribution> => {
+  return customFetch<VarianceAttribution>(
+    getGetVarianceAttributionUrl(alertId),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetVarianceAttributionQueryKey = (alertId: number) => {
+  return [`/api/agents/variance-attribution/${alertId}`] as const;
+};
+
+export const getGetVarianceAttributionQueryOptions = <
+  TData = Awaited<ReturnType<typeof getVarianceAttribution>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  alertId: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getVarianceAttribution>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetVarianceAttributionQueryKey(alertId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getVarianceAttribution>>
+  > = ({ signal }) =>
+    getVarianceAttribution(alertId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!alertId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getVarianceAttribution>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetVarianceAttributionQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getVarianceAttribution>>
+>;
+export type GetVarianceAttributionQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Single alert variance attribution
+ */
+
+export function useGetVarianceAttribution<
+  TData = Awaited<ReturnType<typeof getVarianceAttribution>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  alertId: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getVarianceAttribution>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetVarianceAttributionQueryOptions(alertId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Outcome Learning Agent — past decision outcomes + accuracy stats
+ */
+export const getGetOutcomeLearningUrl = () => {
+  return `/api/agents/outcomes`;
+};
+
+export const getOutcomeLearning = async (
+  options?: RequestInit,
+): Promise<OutcomeLearningResult> => {
+  return customFetch<OutcomeLearningResult>(getGetOutcomeLearningUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetOutcomeLearningQueryKey = () => {
+  return [`/api/agents/outcomes`] as const;
+};
+
+export const getGetOutcomeLearningQueryOptions = <
+  TData = Awaited<ReturnType<typeof getOutcomeLearning>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getOutcomeLearning>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetOutcomeLearningQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getOutcomeLearning>>
+  > = ({ signal }) => getOutcomeLearning({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getOutcomeLearning>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetOutcomeLearningQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getOutcomeLearning>>
+>;
+export type GetOutcomeLearningQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Outcome Learning Agent — past decision outcomes + accuracy stats
+ */
+
+export function useGetOutcomeLearning<
+  TData = Awaited<ReturnType<typeof getOutcomeLearning>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getOutcomeLearning>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetOutcomeLearningQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}

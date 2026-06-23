@@ -8,6 +8,12 @@ import {
 } from "@workspace/db";
 import { eq, and, gte, lte, desc } from "drizzle-orm";
 import { computeDecomposition, type VarianceDecomposition } from "../lib/decomposition";
+import {
+  loadSnapshot,
+  runSentinel,
+  buildAlertIndex,
+  categoryLabel as agentCategoryLabel,
+} from "../lib/agents";
 
 const router: IRouter = Router();
 
@@ -405,6 +411,45 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
   // Status — APPROVED if there's a decision, otherwise PENDING
   const status = decision?.status ?? "PENDING";
 
+  // Agent Findings — run the Reserve Sentinel rules engine and surface the
+  // findings whose quarter matches this review. Computed live so the findings
+  // always agree with the Agent Center.
+  const snap = await loadSnapshot();
+  const alertIndex = await buildAlertIndex(snap);
+  const sentinel = runSentinel(snap, alertIndex);
+  const agentFindings = sentinel.findings
+    .filter((f) => f.quarter === quarter)
+    .map((f) => ({
+      id: f.id,
+      type: f.type,
+      typeLabel: f.typeLabel,
+      severity: f.severity,
+      title: f.title,
+      productCode: f.productCode,
+      reserveCategoryLabel:
+        f.reserveCategoryLabel ?? (f.reserveCategory ? agentCategoryLabel(f.reserveCategory) : null),
+      metricLabel: f.metricLabel,
+      metricValue: f.metricValue,
+    }));
+
+  // Decision History — every prior reserve decision on record, newest first.
+  // Provides the audit-defensible "what did we decide and how did it land"
+  // institutional memory directly on the quarterly review.
+  const allDecisions = await db.select().from(reserveDecisionsTable);
+  const decisionHistory = allDecisions
+    .map((d) => ({
+      quarter: d.quarter,
+      quarterLabel: d.quarterLabel,
+      action: d.action,
+      status: d.status,
+      totalAdjustmentDollars: d.totalAdjustmentDollars,
+      netSalesImpactDollars: d.netSalesImpactDollars,
+      approvedBy: d.approvedBy ?? null,
+      approvedAt: d.approvedAt ? d.approvedAt.toISOString() : null,
+      rationale: d.rationale ?? "",
+    }))
+    .sort((a, b) => (a.quarter < b.quarter ? 1 : a.quarter > b.quarter ? -1 : 0));
+
   return {
     quarter,
     quarterLabel,
@@ -424,6 +469,8 @@ async function buildQuarterlyReview(quarter: string): Promise<any | null> {
     productBreakdown,
     categoryBreakdown,
     alerts: alertsSummary,
+    agentFindings,
+    decisionHistory,
     status,
     approvedAt: decision?.approvedAt ? decision.approvedAt.toISOString() : null,
     approvedBy: decision?.approvedBy ?? null,

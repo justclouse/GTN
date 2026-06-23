@@ -1,0 +1,1 @@
+- [GTN Co-Pilot conventions](gtn-copilot.md) — Orval hooks need explicit queryKey; decision endpoint is /decision; OPEN reset clears overlay metadata; re-seed via DELETE seeded + bump SEED_VERSION.

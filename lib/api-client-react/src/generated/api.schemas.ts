@@ -442,6 +442,43 @@ export const QuarterlyReviewAction = {
   NO_CHANGE: "NO_CHANGE",
 } as const;
 
+export interface QuarterAgentFinding {
+  id: string;
+  type: string;
+  typeLabel: string;
+  severity: string;
+  title: string;
+  /** @nullable */
+  productCode: string | null;
+  /** @nullable */
+  reserveCategoryLabel: string | null;
+  metricLabel: string;
+  metricValue: string;
+}
+
+export type DecisionHistoryEntryAction =
+  (typeof DecisionHistoryEntryAction)[keyof typeof DecisionHistoryEntryAction];
+
+export const DecisionHistoryEntryAction = {
+  INCREASE: "INCREASE",
+  RELEASE: "RELEASE",
+  NO_CHANGE: "NO_CHANGE",
+} as const;
+
+export interface DecisionHistoryEntry {
+  quarter: string;
+  quarterLabel: string;
+  action: DecisionHistoryEntryAction;
+  status: string;
+  totalAdjustmentDollars: number;
+  netSalesImpactDollars: number;
+  /** @nullable */
+  approvedBy: string | null;
+  /** @nullable */
+  approvedAt: string | null;
+  rationale: string;
+}
+
 export interface QuarterlyReview {
   quarter: string;
   quarterLabel: string;
@@ -461,6 +498,8 @@ export interface QuarterlyReview {
   productBreakdown: QuarterProductBreakdown[];
   categoryBreakdown: QuarterCategoryBreakdown[];
   alerts: QuarterAlertSummary[];
+  agentFindings: QuarterAgentFinding[];
+  decisionHistory: DecisionHistoryEntry[];
   status: string;
   approvedAt?: string | null;
   approvedBy?: string | null;
@@ -531,6 +570,346 @@ export interface ScenarioCommentaryInput {
   scenarioResult: ScenarioResult;
 }
 
+export interface SentinelEvidenceRow {
+  month: number;
+  monthLabel: string;
+  actualRatePct: number;
+  forecastRatePct: number;
+  driftBps: number;
+  varianceDollars: number;
+}
+
+export type SentinelFindingType =
+  (typeof SentinelFindingType)[keyof typeof SentinelFindingType];
+
+export const SentinelFindingType = {
+  SUSTAINED_RATE_DRIFT: "SUSTAINED_RATE_DRIFT",
+  MATERIAL_SHOCK: "MATERIAL_SHOCK",
+  QUARTER_CLOSE_RISK: "QUARTER_CLOSE_RISK",
+  OFFSET_RISK: "OFFSET_RISK",
+  FORECAST_STALENESS: "FORECAST_STALENESS",
+} as const;
+
+export type SentinelFindingSeverity =
+  (typeof SentinelFindingSeverity)[keyof typeof SentinelFindingSeverity];
+
+export const SentinelFindingSeverity = {
+  medium: "medium",
+  high: "high",
+  critical: "critical",
+} as const;
+
+export interface SentinelFinding {
+  id: string;
+  type: SentinelFindingType;
+  typeLabel: string;
+  severity: SentinelFindingSeverity;
+  /** @nullable */
+  productCode: string | null;
+  /** @nullable */
+  productName: string | null;
+  /** @nullable */
+  reserveCategory: string | null;
+  /** @nullable */
+  reserveCategoryLabel: string | null;
+  quarter: string;
+  title: string;
+  detail: string;
+  metricLabel: string;
+  metricValue: string;
+  evidence: SentinelEvidenceRow[];
+  alertIds: number[];
+  recommendedAction: string;
+}
+
+export type SentinelResultBySeverity = {
+  critical: number;
+  high: number;
+  medium: number;
+};
+
+export interface SentinelResult {
+  findings: SentinelFinding[];
+  lastRun: string;
+  checksRun: number;
+  bySeverity: SentinelResultBySeverity;
+}
+
+export interface AssumptionTrendPoint {
+  month: number;
+  monthLabel: string;
+  driftBps: number;
+  actualRatePct: number;
+  forecastRatePct: number;
+}
+
+export type AssumptionRowStatus =
+  (typeof AssumptionRowStatus)[keyof typeof AssumptionRowStatus];
+
+export const AssumptionRowStatus = {
+  STABLE: "STABLE",
+  WATCH: "WATCH",
+  ACTION_NEEDED: "ACTION_NEEDED",
+} as const;
+
+export interface AssumptionRow {
+  key: string;
+  productCode: string;
+  productName: string;
+  reserveCategory: string;
+  reserveCategoryLabel: string;
+  currentActualRatePct: number;
+  currentForecastRatePct: number;
+  driftBps: number;
+  status: AssumptionRowStatus;
+  statusReason: string;
+  monthsDrifting: number;
+  latestMonth: number;
+  latestMonthLabel: string;
+  quarter: string;
+  trend: AssumptionTrendPoint[];
+}
+
+export interface RateEvidenceRow {
+  month: number;
+  monthLabel: string;
+  actualRatePct: number;
+  forecastRatePct: number;
+  driftBps: number;
+  varianceDollars: number;
+  grossSalesDollars: number;
+}
+
+export interface HistoricalComparison {
+  decisionsConsidered: number;
+  correct: number;
+  overReserved: number;
+  underReserved: number;
+  /** @nullable */
+  lesson: string | null;
+}
+
+export interface RateRecommendationEvent {
+  eventId: string;
+  eventType: string;
+  description: string;
+  eventDateLabel: string;
+  recurring: boolean;
+}
+
+export type RateRecommendationAction =
+  (typeof RateRecommendationAction)[keyof typeof RateRecommendationAction];
+
+export const RateRecommendationAction = {
+  INCREASE: "INCREASE",
+  RELEASE: "RELEASE",
+} as const;
+
+export type RateRecommendationConfidence =
+  (typeof RateRecommendationConfidence)[keyof typeof RateRecommendationConfidence];
+
+export const RateRecommendationConfidence = {
+  High: "High",
+  Medium: "Medium",
+  Low: "Low",
+} as const;
+
+export type RateRecommendationStatus =
+  (typeof RateRecommendationStatus)[keyof typeof RateRecommendationStatus];
+
+export const RateRecommendationStatus = {
+  OPEN: "OPEN",
+  ACCEPTED: "ACCEPTED",
+  DISMISSED: "DISMISSED",
+  IN_REVIEW: "IN_REVIEW",
+} as const;
+
+export interface RateRecommendation {
+  recKey: string;
+  productCode: string;
+  productName: string;
+  reserveCategory: string;
+  reserveCategoryLabel: string;
+  quarter: string;
+  latestMonthLabel: string;
+  currentForecastRatePct: number;
+  realizedRatePct: number;
+  recommendedRatePct: number;
+  changeBps: number;
+  action: RateRecommendationAction;
+  monthsSustained: number;
+  catchUpDollars: number;
+  forwardQuarterlyImpactDollars: number;
+  netSalesImpactDollars: number;
+  confidence: RateRecommendationConfidence;
+  confidenceReason: string;
+  rationale: string;
+  evidence: RateEvidenceRow[];
+  linkedEvent: RateRecommendationEvent | null;
+  historicalComparison: HistoricalComparison;
+  status: RateRecommendationStatus;
+  /** @nullable */
+  statusBy: string | null;
+  /** @nullable */
+  statusNote: string | null;
+  /** @nullable */
+  statusAtLabel: string | null;
+}
+
+export type UpdateRecommendationStatusBodyStatus =
+  (typeof UpdateRecommendationStatusBodyStatus)[keyof typeof UpdateRecommendationStatusBodyStatus];
+
+export const UpdateRecommendationStatusBodyStatus = {
+  OPEN: "OPEN",
+  ACCEPTED: "ACCEPTED",
+  DISMISSED: "DISMISSED",
+  IN_REVIEW: "IN_REVIEW",
+} as const;
+
+export interface UpdateRecommendationStatusBody {
+  status: UpdateRecommendationStatusBodyStatus;
+  decidedBy?: string;
+  note?: string;
+}
+
+export interface DriverShare {
+  key: string;
+  label: string;
+  dollars: number;
+  pctOfTotal: number;
+}
+
+export type VarianceAttributionConfidence =
+  (typeof VarianceAttributionConfidence)[keyof typeof VarianceAttributionConfidence];
+
+export const VarianceAttributionConfidence = {
+  High: "High",
+  Medium: "Medium",
+  Low: "Low",
+} as const;
+
+export interface VarianceAttribution {
+  alertId: number;
+  productCode: string;
+  productName: string;
+  reserveCategory: string;
+  reserveCategoryLabel: string;
+  monthLabel: string;
+  quarter: string;
+  severity: string;
+  totalVarianceDollars: number;
+  variancePct: number;
+  primaryDriver: DriverShare;
+  secondaryDrivers: DriverShare[];
+  offsets: DriverShare[];
+  whatHappened: string;
+  financeInterpretation: string;
+  recommendedFollowUp: string;
+  confidence: VarianceAttributionConfidence;
+  /** @nullable */
+  rateChangeReason: string | null;
+  /** @nullable */
+  rateDriftType: string | null;
+}
+
+export type OutcomeRecordApprovedAction =
+  (typeof OutcomeRecordApprovedAction)[keyof typeof OutcomeRecordApprovedAction];
+
+export const OutcomeRecordApprovedAction = {
+  INCREASE: "INCREASE",
+  RELEASE: "RELEASE",
+  NO_CHANGE: "NO_CHANGE",
+} as const;
+
+export type OutcomeRecordDecisionQuality =
+  (typeof OutcomeRecordDecisionQuality)[keyof typeof OutcomeRecordDecisionQuality];
+
+export const OutcomeRecordDecisionQuality = {
+  CORRECT: "CORRECT",
+  OVER_RESERVED: "OVER_RESERVED",
+  UNDER_RESERVED: "UNDER_RESERVED",
+  STILL_EVALUATING: "STILL_EVALUATING",
+} as const;
+
+export interface OutcomeRecord {
+  id: number;
+  quarter: string;
+  quarterLabel: string;
+  productCode: string;
+  productName: string;
+  reserveCategory: string;
+  reserveCategoryLabel: string;
+  recommendation: string;
+  approvedAction: OutcomeRecordApprovedAction;
+  approvedAmountDollars: number;
+  approver: string;
+  approvalDateLabel: string;
+  actualOutcome: string;
+  varianceAfterDecisionBps: number;
+  decisionQuality: OutcomeRecordDecisionQuality;
+  notes: string;
+}
+
+export interface OutcomeStats {
+  total: number;
+  correct: number;
+  overReserved: number;
+  underReserved: number;
+  stillEvaluating: number;
+  accuracyPct: number;
+  avgResidualDriftBps: number;
+}
+
+export interface OutcomeLearningResult {
+  outcomes: OutcomeRecord[];
+  stats: OutcomeStats;
+}
+
+export type AgentCardId = (typeof AgentCardId)[keyof typeof AgentCardId];
+
+export const AgentCardId = {
+  sentinel: "sentinel",
+  "rate-adjustment": "rate-adjustment",
+  "variance-attribution": "variance-attribution",
+  "outcome-learning": "outcome-learning",
+} as const;
+
+export type AgentCardStatus =
+  (typeof AgentCardStatus)[keyof typeof AgentCardStatus];
+
+export const AgentCardStatus = {
+  ATTENTION: "ATTENTION",
+  ACTIVE: "ACTIVE",
+  NOMINAL: "NOMINAL",
+} as const;
+
+export interface AgentCard {
+  id: AgentCardId;
+  name: string;
+  tagline: string;
+  status: AgentCardStatus;
+  headline: string;
+  subline: string;
+  lastRun: string;
+}
+
+export interface AgentCenterHeader {
+  openFindings: number;
+  criticalFindings: number;
+  approvalsNeeded: number;
+  assumptionsAtRisk: number;
+  materialExposureDollars: number;
+  decisionAccuracyPct: number;
+}
+
+export interface AgentCenterResult {
+  quarter: string;
+  quarterLabel: string;
+  lastRun: string;
+  header: AgentCenterHeader;
+  agents: AgentCard[];
+}
+
 export type ListMonthlyDataParams = {
   productCode?: string;
   startMonth?: number;
@@ -575,4 +954,8 @@ export type ListAlertsParams = {
   severity?: string;
   status?: string;
   productCode?: string;
+};
+
+export type GetVarianceAttributionsParams = {
+  quarter?: string;
 };

@@ -74,5 +74,30 @@ The audit pack is the VP/auditor-defensible export of an approved quarterly deci
 - Action verbs (INCREASE / RELEASE) are independently enforced via the prompt and the structured executive-summary section.
 - On failure, falls back to deterministic draft and surfaces the reason in `metadata.llmFallbackReason`.
 
+### Reserve Intelligence Agents (Phase 6)
+Transforms the monitoring dashboard into a "Reserve Intelligence Platform". An Agent Center console plus 4 agents, an Assumption Registry, and Quarterly Review enhancements. **All agent outputs are COMPUTED live from `reserve_data` + `monthly_data` (rules + math, no hardcoded outputs)** — drop new data and every finding/recommendation recomputes. Evidence prose is generated from the same live numbers so card figures and narratives always agree. Only decision *overlays* are persisted.
+
+#### Pages (artifacts/gtn-copilot/src/pages/agents)
+- `/agents` — **Agent Center** console. Portfolio header stats (open/critical findings, approvals needed, assumptions at risk, material exposure, decision accuracy) + 4 agent cards (status ATTENTION/ACTIVE/NOMINAL) + Assumption Registry entry point. Backed by GET /api/agents.
+- `/agents/sentinel` — **Reserve Sentinel** rules engine. 5 checks across every product × category: SUSTAINED_RATE_DRIFT (≥150bps for ≥2 consecutive months), MATERIAL_SHOCK, QUARTER_CLOSE_RISK, OFFSET_RISK, FORECAST_STALENESS. Row → Sheet with monthly evidence + linked alerts. GET /api/agents/sentinel.
+- `/agents/assumptions` + `/agents/assumptions/:productCode/:reserveCategory` — **Assumption Registry**. Every product × reserve-category rate assumption scored for drift (settled actual − booked forecast, in bps); status ACTION_NEEDED/WATCH/STABLE. Detail page shows drift history with magnitude bars and links to the rate recommendation when actionable. GET /api/agents/assumptions, GET /api/agents/assumptions/:productCode/:reserveCategory.
+- `/agents/rate-adjustment` + `/agents/rate-adjustment/:productCode/:reserveCategory` — **Rate Adjustment agent (flagship)**. Proposes a specific forecast-rate change sized from realized actuals, with catch-up dollars, forward quarterly impact, net-sales impact, linked business event (recurring/one-time), and a confidence score grounded in prior decision outcomes (historicalComparison + lesson). Detail page has Accept / Send for Review / Dismiss / Reset-to-Open decision actions. GET /api/agents/rate-recommendations, GET .../:productCode/:reserveCategory, POST .../:productCode/:reserveCategory/decide (UpdateRecommendationStatusBody{status,decidedBy?,note?}; strict 400 on invalid status).
+- `/agents/variance-attribution` — **Variance Attribution agent**. Decomposes each material variance into drivers (primary + secondary + offsets reconciling to total), with whatHappened / financeInterpretation / recommendedFollowUp and confidence. Row → Sheet. GET /api/agents/variance-attribution(/:alertId).
+- `/agents/outcomes` — **Outcome Learning agent**. The feedback loop: every approved decision scored CORRECT / OVER_RESERVED / UNDER_RESERVED / STILL_EVALUATING. Accuracy % + avg residual drift feed the Rate Adjustment confidence scores. GET /api/agents/outcomes.
+
+#### Flagship demo story
+CARD (Eliquis) Commercial_Rebates sustained drift: forecast stays stale at ~15.9% while actuals hold at ~17.7% across months 22-24. Sentinel's SUSTAINED_RATE_DRIFT fires (+380bps peak); Rate Adjustment recommends INCREASE to 17.7% (+179bps vs forecast), ~$43.2M catch-up booking, ~$23M/quarter forward, linked to recurring event BE-2025-CARD-001 (PBM Tier-2 rebate amendment). It is the single ACTION_NEEDED assumption.
+
+#### Shared UI
+`src/lib/agent-ui.tsx` holds the agent visual vocabulary (SeverityBadge, AgentStatusBadge, AssumptionStatusBadge, ConfidenceBadge, RecStatusBadge, QualityBadge, FINDING_TYPE_ICON, formatCategory, formatBps). "Agents" nav item (Bot icon) in layout.tsx.
+
+#### Quarterly Review enhancements
+`QuarterlyReview` payload now carries `agentFindings[]` (QuarterAgentFinding — Sentinel findings filtered to the quarter) and `decisionHistory[]` (DecisionHistoryEntry — all reserveDecisionsTable rows, newest-first). Rendered as "Agent Findings in {quarter}" + "Decision History" cards on /quarterly-review, inserted between Material Alerts and the Recommended Decision card.
+
+#### Persistence (overlays only)
+- `agentRecommendationsTable` — rate-recommendation status overlay (OPEN/ACCEPTED/DISMISSED/IN_REVIEW + decidedBy/note).
+- `decisionOutcomesTable` — Outcome Learning scored results.
+- Engine libs (lib): sentinel, assumptionRegistry, rateAdjustment, varianceAttribution, agentSummary — pure functions computing from the DB. API route file: artifacts/api-server/src/routes/agents.ts.
+
 ### Re-seeding the demo
-Seeding is gated by the `seeded` table. To force a re-seed: `DELETE FROM seeded;` then restart the api-server workflow. Current SEED_VERSION = v7.
+Seeding is gated by the `seeded` table. To force a re-seed: `DELETE FROM seeded;` then restart the api-server workflow. Current SEED_VERSION = 2026-06-23.v8.

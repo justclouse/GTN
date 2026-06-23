@@ -5,6 +5,8 @@
  * GTN Reserves AI Co-Pilot API
  * OpenAPI spec version: 0.1.0
  */
+import type { DecisionHistoryEntry } from "./decisionHistoryEntry";
+import type { QuarterAgentFinding } from "./quarterAgentFinding";
 import type { QuarterAlertSummary } from "./quarterAlertSummary";
 import type { QuarterCategoryBreakdown } from "./quarterCategoryBreakdown";
 import type { QuarterDriver } from "./quarterDriver";
@@ -30,6 +32,8 @@ export interface QuarterlyReview {
   productBreakdown: QuarterProductBreakdown[];
   categoryBreakdown: QuarterCategoryBreakdown[];
   alerts: QuarterAlertSummary[];
+  agentFindings: QuarterAgentFinding[];
+  decisionHistory: DecisionHistoryEntry[];
   status: string;
   approvedAt?: string | null;
   approvedBy?: string | null;

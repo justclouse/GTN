@@ -687,6 +687,32 @@ export const GetQuarterlyReviewResponse = zod.object({
         ),
     }),
   ),
+  agentFindings: zod.array(
+    zod.object({
+      id: zod.string(),
+      type: zod.string(),
+      typeLabel: zod.string(),
+      severity: zod.string(),
+      title: zod.string(),
+      productCode: zod.string().nullable(),
+      reserveCategoryLabel: zod.string().nullable(),
+      metricLabel: zod.string(),
+      metricValue: zod.string(),
+    }),
+  ),
+  decisionHistory: zod.array(
+    zod.object({
+      quarter: zod.string(),
+      quarterLabel: zod.string(),
+      action: zod.enum(["INCREASE", "RELEASE", "NO_CHANGE"]),
+      status: zod.string(),
+      totalAdjustmentDollars: zod.number(),
+      netSalesImpactDollars: zod.number(),
+      approvedBy: zod.string().nullable(),
+      approvedAt: zod.string().nullable(),
+      rationale: zod.string(),
+    }),
+  ),
   status: zod.string(),
   approvedAt: zod.string().nullish(),
   approvedBy: zod.string().nullish(),
@@ -875,6 +901,32 @@ export const ApproveQuarterlyDecisionResponse = zod.object({
         ),
     }),
   ),
+  agentFindings: zod.array(
+    zod.object({
+      id: zod.string(),
+      type: zod.string(),
+      typeLabel: zod.string(),
+      severity: zod.string(),
+      title: zod.string(),
+      productCode: zod.string().nullable(),
+      reserveCategoryLabel: zod.string().nullable(),
+      metricLabel: zod.string(),
+      metricValue: zod.string(),
+    }),
+  ),
+  decisionHistory: zod.array(
+    zod.object({
+      quarter: zod.string(),
+      quarterLabel: zod.string(),
+      action: zod.enum(["INCREASE", "RELEASE", "NO_CHANGE"]),
+      status: zod.string(),
+      totalAdjustmentDollars: zod.number(),
+      netSalesImpactDollars: zod.number(),
+      approvedBy: zod.string().nullable(),
+      approvedAt: zod.string().nullable(),
+      rationale: zod.string(),
+    }),
+  ),
   status: zod.string(),
   approvedAt: zod.string().nullish(),
   approvedBy: zod.string().nullish(),
@@ -982,4 +1034,480 @@ export const GetScenarioCommentaryResponse = zod.object({
   narrative: zod.string(),
   generatedAt: zod.coerce.date(),
   model: zod.string(),
+});
+
+/**
+ * @summary Agent Center console summary (header KPIs + per-agent status)
+ */
+export const GetAgentCenterResponse = zod.object({
+  quarter: zod.string(),
+  quarterLabel: zod.string(),
+  lastRun: zod.string(),
+  header: zod.object({
+    openFindings: zod.number(),
+    criticalFindings: zod.number(),
+    approvalsNeeded: zod.number(),
+    assumptionsAtRisk: zod.number(),
+    materialExposureDollars: zod.number(),
+    decisionAccuracyPct: zod.number(),
+  }),
+  agents: zod.array(
+    zod.object({
+      id: zod.enum([
+        "sentinel",
+        "rate-adjustment",
+        "variance-attribution",
+        "outcome-learning",
+      ]),
+      name: zod.string(),
+      tagline: zod.string(),
+      status: zod.enum(["ATTENTION", "ACTIVE", "NOMINAL"]),
+      headline: zod.string(),
+      subline: zod.string(),
+      lastRun: zod.string(),
+    }),
+  ),
+});
+
+/**
+ * @summary Run the Reserve Sentinel rules engine and return findings
+ */
+export const GetSentinelFindingsResponse = zod.object({
+  findings: zod.array(
+    zod.object({
+      id: zod.string(),
+      type: zod.enum([
+        "SUSTAINED_RATE_DRIFT",
+        "MATERIAL_SHOCK",
+        "QUARTER_CLOSE_RISK",
+        "OFFSET_RISK",
+        "FORECAST_STALENESS",
+      ]),
+      typeLabel: zod.string(),
+      severity: zod.enum(["medium", "high", "critical"]),
+      productCode: zod.string().nullable(),
+      productName: zod.string().nullable(),
+      reserveCategory: zod.string().nullable(),
+      reserveCategoryLabel: zod.string().nullable(),
+      quarter: zod.string(),
+      title: zod.string(),
+      detail: zod.string(),
+      metricLabel: zod.string(),
+      metricValue: zod.string(),
+      evidence: zod.array(
+        zod.object({
+          month: zod.number(),
+          monthLabel: zod.string(),
+          actualRatePct: zod.number(),
+          forecastRatePct: zod.number(),
+          driftBps: zod.number(),
+          varianceDollars: zod.number(),
+        }),
+      ),
+      alertIds: zod.array(zod.number()),
+      recommendedAction: zod.string(),
+    }),
+  ),
+  lastRun: zod.string(),
+  checksRun: zod.number(),
+  bySeverity: zod.object({
+    critical: zod.number(),
+    high: zod.number(),
+    medium: zod.number(),
+  }),
+});
+
+/**
+ * @summary Assumption Registry — every reserve-rate assumption with drift + status
+ */
+export const GetAssumptionRegistryResponseItem = zod.object({
+  key: zod.string(),
+  productCode: zod.string(),
+  productName: zod.string(),
+  reserveCategory: zod.string(),
+  reserveCategoryLabel: zod.string(),
+  currentActualRatePct: zod.number(),
+  currentForecastRatePct: zod.number(),
+  driftBps: zod.number(),
+  status: zod.enum(["STABLE", "WATCH", "ACTION_NEEDED"]),
+  statusReason: zod.string(),
+  monthsDrifting: zod.number(),
+  latestMonth: zod.number(),
+  latestMonthLabel: zod.string(),
+  quarter: zod.string(),
+  trend: zod.array(
+    zod.object({
+      month: zod.number(),
+      monthLabel: zod.string(),
+      driftBps: zod.number(),
+      actualRatePct: zod.number(),
+      forecastRatePct: zod.number(),
+    }),
+  ),
+});
+export const GetAssumptionRegistryResponse = zod.array(
+  GetAssumptionRegistryResponseItem,
+);
+
+/**
+ * @summary Single assumption detail
+ */
+export const GetAssumptionParams = zod.object({
+  productCode: zod.coerce.string(),
+  reserveCategory: zod.coerce.string(),
+});
+
+export const GetAssumptionResponse = zod.object({
+  key: zod.string(),
+  productCode: zod.string(),
+  productName: zod.string(),
+  reserveCategory: zod.string(),
+  reserveCategoryLabel: zod.string(),
+  currentActualRatePct: zod.number(),
+  currentForecastRatePct: zod.number(),
+  driftBps: zod.number(),
+  status: zod.enum(["STABLE", "WATCH", "ACTION_NEEDED"]),
+  statusReason: zod.string(),
+  monthsDrifting: zod.number(),
+  latestMonth: zod.number(),
+  latestMonthLabel: zod.string(),
+  quarter: zod.string(),
+  trend: zod.array(
+    zod.object({
+      month: zod.number(),
+      monthLabel: zod.string(),
+      driftBps: zod.number(),
+      actualRatePct: zod.number(),
+      forecastRatePct: zod.number(),
+    }),
+  ),
+});
+
+/**
+ * @summary Rate Adjustment Agent — rebaseline recommendations from sustained drift
+ */
+export const GetRateRecommendationsResponseItem = zod.object({
+  recKey: zod.string(),
+  productCode: zod.string(),
+  productName: zod.string(),
+  reserveCategory: zod.string(),
+  reserveCategoryLabel: zod.string(),
+  quarter: zod.string(),
+  latestMonthLabel: zod.string(),
+  currentForecastRatePct: zod.number(),
+  realizedRatePct: zod.number(),
+  recommendedRatePct: zod.number(),
+  changeBps: zod.number(),
+  action: zod.enum(["INCREASE", "RELEASE"]),
+  monthsSustained: zod.number(),
+  catchUpDollars: zod.number(),
+  forwardQuarterlyImpactDollars: zod.number(),
+  netSalesImpactDollars: zod.number(),
+  confidence: zod.enum(["High", "Medium", "Low"]),
+  confidenceReason: zod.string(),
+  rationale: zod.string(),
+  evidence: zod.array(
+    zod.object({
+      month: zod.number(),
+      monthLabel: zod.string(),
+      actualRatePct: zod.number(),
+      forecastRatePct: zod.number(),
+      driftBps: zod.number(),
+      varianceDollars: zod.number(),
+      grossSalesDollars: zod.number(),
+    }),
+  ),
+  linkedEvent: zod.union([
+    zod.object({
+      eventId: zod.string(),
+      eventType: zod.string(),
+      description: zod.string(),
+      eventDateLabel: zod.string(),
+      recurring: zod.boolean(),
+    }),
+    zod.null(),
+  ]),
+  historicalComparison: zod.object({
+    decisionsConsidered: zod.number(),
+    correct: zod.number(),
+    overReserved: zod.number(),
+    underReserved: zod.number(),
+    lesson: zod.string().nullable(),
+  }),
+  status: zod.enum(["OPEN", "ACCEPTED", "DISMISSED", "IN_REVIEW"]),
+  statusBy: zod.string().nullable(),
+  statusNote: zod.string().nullable(),
+  statusAtLabel: zod.string().nullable(),
+});
+export const GetRateRecommendationsResponse = zod.array(
+  GetRateRecommendationsResponseItem,
+);
+
+/**
+ * @summary Single rate recommendation
+ */
+export const GetRateRecommendationParams = zod.object({
+  productCode: zod.coerce.string(),
+  reserveCategory: zod.coerce.string(),
+});
+
+export const GetRateRecommendationResponse = zod.object({
+  recKey: zod.string(),
+  productCode: zod.string(),
+  productName: zod.string(),
+  reserveCategory: zod.string(),
+  reserveCategoryLabel: zod.string(),
+  quarter: zod.string(),
+  latestMonthLabel: zod.string(),
+  currentForecastRatePct: zod.number(),
+  realizedRatePct: zod.number(),
+  recommendedRatePct: zod.number(),
+  changeBps: zod.number(),
+  action: zod.enum(["INCREASE", "RELEASE"]),
+  monthsSustained: zod.number(),
+  catchUpDollars: zod.number(),
+  forwardQuarterlyImpactDollars: zod.number(),
+  netSalesImpactDollars: zod.number(),
+  confidence: zod.enum(["High", "Medium", "Low"]),
+  confidenceReason: zod.string(),
+  rationale: zod.string(),
+  evidence: zod.array(
+    zod.object({
+      month: zod.number(),
+      monthLabel: zod.string(),
+      actualRatePct: zod.number(),
+      forecastRatePct: zod.number(),
+      driftBps: zod.number(),
+      varianceDollars: zod.number(),
+      grossSalesDollars: zod.number(),
+    }),
+  ),
+  linkedEvent: zod.union([
+    zod.object({
+      eventId: zod.string(),
+      eventType: zod.string(),
+      description: zod.string(),
+      eventDateLabel: zod.string(),
+      recurring: zod.boolean(),
+    }),
+    zod.null(),
+  ]),
+  historicalComparison: zod.object({
+    decisionsConsidered: zod.number(),
+    correct: zod.number(),
+    overReserved: zod.number(),
+    underReserved: zod.number(),
+    lesson: zod.string().nullable(),
+  }),
+  status: zod.enum(["OPEN", "ACCEPTED", "DISMISSED", "IN_REVIEW"]),
+  statusBy: zod.string().nullable(),
+  statusNote: zod.string().nullable(),
+  statusAtLabel: zod.string().nullable(),
+});
+
+/**
+ * @summary Accept / dismiss / mark in-review a rate recommendation
+ */
+export const DecideRateRecommendationParams = zod.object({
+  productCode: zod.coerce.string(),
+  reserveCategory: zod.coerce.string(),
+});
+
+export const DecideRateRecommendationBody = zod.object({
+  status: zod.enum(["OPEN", "ACCEPTED", "DISMISSED", "IN_REVIEW"]),
+  decidedBy: zod.string().optional(),
+  note: zod.string().optional(),
+});
+
+export const DecideRateRecommendationResponse = zod.object({
+  recKey: zod.string(),
+  productCode: zod.string(),
+  productName: zod.string(),
+  reserveCategory: zod.string(),
+  reserveCategoryLabel: zod.string(),
+  quarter: zod.string(),
+  latestMonthLabel: zod.string(),
+  currentForecastRatePct: zod.number(),
+  realizedRatePct: zod.number(),
+  recommendedRatePct: zod.number(),
+  changeBps: zod.number(),
+  action: zod.enum(["INCREASE", "RELEASE"]),
+  monthsSustained: zod.number(),
+  catchUpDollars: zod.number(),
+  forwardQuarterlyImpactDollars: zod.number(),
+  netSalesImpactDollars: zod.number(),
+  confidence: zod.enum(["High", "Medium", "Low"]),
+  confidenceReason: zod.string(),
+  rationale: zod.string(),
+  evidence: zod.array(
+    zod.object({
+      month: zod.number(),
+      monthLabel: zod.string(),
+      actualRatePct: zod.number(),
+      forecastRatePct: zod.number(),
+      driftBps: zod.number(),
+      varianceDollars: zod.number(),
+      grossSalesDollars: zod.number(),
+    }),
+  ),
+  linkedEvent: zod.union([
+    zod.object({
+      eventId: zod.string(),
+      eventType: zod.string(),
+      description: zod.string(),
+      eventDateLabel: zod.string(),
+      recurring: zod.boolean(),
+    }),
+    zod.null(),
+  ]),
+  historicalComparison: zod.object({
+    decisionsConsidered: zod.number(),
+    correct: zod.number(),
+    overReserved: zod.number(),
+    underReserved: zod.number(),
+    lesson: zod.string().nullable(),
+  }),
+  status: zod.enum(["OPEN", "ACCEPTED", "DISMISSED", "IN_REVIEW"]),
+  statusBy: zod.string().nullable(),
+  statusNote: zod.string().nullable(),
+  statusAtLabel: zod.string().nullable(),
+});
+
+/**
+ * @summary Variance Attribution Agent — driver decomposition narratives for a quarter
+ */
+export const GetVarianceAttributionsQueryParams = zod.object({
+  quarter: zod.coerce.string().optional(),
+});
+
+export const GetVarianceAttributionsResponseItem = zod.object({
+  alertId: zod.number(),
+  productCode: zod.string(),
+  productName: zod.string(),
+  reserveCategory: zod.string(),
+  reserveCategoryLabel: zod.string(),
+  monthLabel: zod.string(),
+  quarter: zod.string(),
+  severity: zod.string(),
+  totalVarianceDollars: zod.number(),
+  variancePct: zod.number(),
+  primaryDriver: zod.object({
+    key: zod.string(),
+    label: zod.string(),
+    dollars: zod.number(),
+    pctOfTotal: zod.number(),
+  }),
+  secondaryDrivers: zod.array(
+    zod.object({
+      key: zod.string(),
+      label: zod.string(),
+      dollars: zod.number(),
+      pctOfTotal: zod.number(),
+    }),
+  ),
+  offsets: zod.array(
+    zod.object({
+      key: zod.string(),
+      label: zod.string(),
+      dollars: zod.number(),
+      pctOfTotal: zod.number(),
+    }),
+  ),
+  whatHappened: zod.string(),
+  financeInterpretation: zod.string(),
+  recommendedFollowUp: zod.string(),
+  confidence: zod.enum(["High", "Medium", "Low"]),
+  rateChangeReason: zod.string().nullable(),
+  rateDriftType: zod.string().nullable(),
+});
+export const GetVarianceAttributionsResponse = zod.array(
+  GetVarianceAttributionsResponseItem,
+);
+
+/**
+ * @summary Single alert variance attribution
+ */
+export const GetVarianceAttributionParams = zod.object({
+  alertId: zod.coerce.number(),
+});
+
+export const GetVarianceAttributionResponse = zod.object({
+  alertId: zod.number(),
+  productCode: zod.string(),
+  productName: zod.string(),
+  reserveCategory: zod.string(),
+  reserveCategoryLabel: zod.string(),
+  monthLabel: zod.string(),
+  quarter: zod.string(),
+  severity: zod.string(),
+  totalVarianceDollars: zod.number(),
+  variancePct: zod.number(),
+  primaryDriver: zod.object({
+    key: zod.string(),
+    label: zod.string(),
+    dollars: zod.number(),
+    pctOfTotal: zod.number(),
+  }),
+  secondaryDrivers: zod.array(
+    zod.object({
+      key: zod.string(),
+      label: zod.string(),
+      dollars: zod.number(),
+      pctOfTotal: zod.number(),
+    }),
+  ),
+  offsets: zod.array(
+    zod.object({
+      key: zod.string(),
+      label: zod.string(),
+      dollars: zod.number(),
+      pctOfTotal: zod.number(),
+    }),
+  ),
+  whatHappened: zod.string(),
+  financeInterpretation: zod.string(),
+  recommendedFollowUp: zod.string(),
+  confidence: zod.enum(["High", "Medium", "Low"]),
+  rateChangeReason: zod.string().nullable(),
+  rateDriftType: zod.string().nullable(),
+});
+
+/**
+ * @summary Outcome Learning Agent — past decision outcomes + accuracy stats
+ */
+export const GetOutcomeLearningResponse = zod.object({
+  outcomes: zod.array(
+    zod.object({
+      id: zod.number(),
+      quarter: zod.string(),
+      quarterLabel: zod.string(),
+      productCode: zod.string(),
+      productName: zod.string(),
+      reserveCategory: zod.string(),
+      reserveCategoryLabel: zod.string(),
+      recommendation: zod.string(),
+      approvedAction: zod.enum(["INCREASE", "RELEASE", "NO_CHANGE"]),
+      approvedAmountDollars: zod.number(),
+      approver: zod.string(),
+      approvalDateLabel: zod.string(),
+      actualOutcome: zod.string(),
+      varianceAfterDecisionBps: zod.number(),
+      decisionQuality: zod.enum([
+        "CORRECT",
+        "OVER_RESERVED",
+        "UNDER_RESERVED",
+        "STILL_EVALUATING",
+      ]),
+      notes: zod.string(),
+    }),
+  ),
+  stats: zod.object({
+    total: zod.number(),
+    correct: zod.number(),
+    overReserved: zod.number(),
+    underReserved: zod.number(),
+    stillEvaluating: zod.number(),
+    accuracyPct: zod.number(),
+    avgResidualDriftBps: zod.number(),
+  }),
 });

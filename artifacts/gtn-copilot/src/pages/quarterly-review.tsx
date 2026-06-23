@@ -57,6 +57,8 @@ import {
   FileText,
   Mail,
   Minus,
+  Bot,
+  History,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -718,6 +720,141 @@ export default function QuarterlyReview() {
                         </TableCell>
                         <TableCell>
                           <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Agent findings */}
+          {review.agentFindings.length > 0 && (
+            <Card data-testid="card-agent-findings">
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Bot className="h-4 w-4 text-primary" />
+                  Agent Findings in {review.quarterLabel}
+                </CardTitle>
+                <CardDescription>
+                  What the Reserve Intelligence agents surfaced for this quarter.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-[90px]">Severity</TableHead>
+                      <TableHead>Finding</TableHead>
+                      <TableHead>Scope</TableHead>
+                      <TableHead className="text-right">Metric</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {review.agentFindings.map((f) => (
+                      <TableRow key={f.id} data-testid={`row-finding-${f.id}`}>
+                        <TableCell>
+                          <SeverityBadge severity={f.severity} />
+                        </TableCell>
+                        <TableCell className="text-sm">
+                          {f.title}
+                          <span className="block text-[10px] text-muted-foreground font-mono font-normal">
+                            {f.typeLabel}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {f.productCode ? `${f.productCode}` : "Portfolio"}
+                          {f.reserveCategoryLabel ? ` · ${f.reserveCategoryLabel}` : ""}
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-sm">
+                          {f.metricValue}
+                          <span className="block text-[10px] text-muted-foreground font-normal">
+                            {f.metricLabel}
+                          </span>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                <div className="mt-3 flex justify-end">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    asChild
+                    className="gap-1.5"
+                    data-testid="button-open-agent-center"
+                  >
+                    <Link href="/agents">
+                      <Bot className="h-3.5 w-3.5" />
+                      Open Agent Center
+                    </Link>
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Decision history */}
+          {review.decisionHistory.length > 0 && (
+            <Card data-testid="card-decision-history">
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <History className="h-4 w-4 text-muted-foreground" />
+                  Decision History
+                </CardTitle>
+                <CardDescription>
+                  Every recorded quarter-close reserve decision, newest first.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Quarter</TableHead>
+                      <TableHead>Action</TableHead>
+                      <TableHead className="text-right">Adjustment</TableHead>
+                      <TableHead className="text-right">Net Sales Impact</TableHead>
+                      <TableHead>Approved By</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {review.decisionHistory.map((d) => (
+                      <TableRow
+                        key={d.quarter}
+                        className={cn(d.quarter === review.quarter && "bg-muted/30")}
+                        data-testid={`row-history-${d.quarter}`}
+                      >
+                        <TableCell className="font-mono text-xs">
+                          {d.quarterLabel}
+                          {d.quarter === review.quarter && (
+                            <span className="ml-1 text-[10px] text-primary">(current)</span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="text-[10px] font-mono uppercase">
+                            {d.action}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <VarianceCell dollars={d.totalAdjustmentDollars} />
+                        </TableCell>
+                        <TableCell
+                          className={cn(
+                            "text-right font-mono text-sm",
+                            d.netSalesImpactDollars >= 0 ? "text-success" : "text-destructive",
+                          )}
+                        >
+                          {d.netSalesImpactDollars > 0 ? "+" : ""}
+                          {formatDollars(d.netSalesImpactDollars)}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {d.approvedBy ?? "—"}
+                          {d.approvedAt && (
+                            <span className="block text-[10px] font-mono">
+                              {new Date(d.approvedAt).toLocaleDateString()}
+                            </span>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}
