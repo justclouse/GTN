@@ -1,0 +1,661 @@
+Phase 6 — Reserve Intelligence Agents
+
+Vision
+
+Transform GTN Reserve Co-Pilot from a monitoring dashboard into a Reserve Intelligence Platform.
+
+The platform should not simply report reserve variances. It should continuously monitor assumptions, identify emerging risks, recommend actions, explain decisions, capture approvals, and create an institutional memory of reserve decisions over time.
+
+The system is designed to help finance teams move from:
+
+Forecast → Variance → Explanation
+
+to
+
+Assumption → Detection → Recommendation → Decision → Outcome
+
+⸻
+
+Agent Center
+
+Purpose
+
+Provide a single destination for all reserve-related findings, recommendations, approvals, and decision-support activities.
+
+The Agent Center is not a chatbot.
+
+It is a finance operating console where agents surface actionable work.
+
+⸻
+
+Navigation
+
+Add new left navigation item:
+
+Agents
+
+Position:
+
+Command Center
+
+Agents
+
+Alerts
+
+Quarterly Review
+
+Scenario Planner
+
+Settings
+
+⸻
+
+Agent Center Layout
+
+Executive Summary Header
+
+Display:
+
+Open Findings
+
+Approvals Needed
+
+Material Exposure
+
+Assumptions At Risk
+
+Pending Reviews
+
+Example:
+
+Open Findings: 7
+
+Approvals Needed: 2
+
+Material Exposure: $18.4M
+
+Assumptions At Risk: 3
+
+⸻
+
+Agent Cards
+
+Reserve Sentinel
+
+Status: Always Running
+
+Purpose:
+
+Continuously monitor portfolio activity.
+
+Metrics:
+
+Open findings
+
+Critical findings
+
+High findings
+
+Last run timestamp
+
+Button:
+
+View Findings
+
+⸻
+
+Rate Adjustment Agent
+
+Purpose:
+
+Identify reserve assumptions requiring re-baselining.
+
+Metrics:
+
+Recommendations generated
+
+Reserve impact
+
+Products affected
+
+Button:
+
+Review Recommendations
+
+⸻
+
+Variance Attribution Agent
+
+Purpose:
+
+Explain material variances.
+
+Metrics:
+
+Material variances analyzed
+
+Largest current exposure
+
+Button:
+
+View Analyses
+
+⸻
+
+Outcome Learning Agent
+
+Purpose:
+
+Track prior recommendations and evaluate outcomes.
+
+Metrics:
+
+Decisions reviewed
+
+Decision accuracy
+
+Historical comparisons
+
+Button:
+
+View Outcomes
+
+⸻
+
+Agent 1 — Reserve Sentinel
+
+Purpose
+
+Portfolio-wide monitoring layer.
+
+Rules-based.
+
+No AI required.
+
+⸻
+
+Sentinel Checks
+
+Sustained Rate Drift
+
+Trigger:
+
+Actual rate exceeds forecast rate by at least 150 basis points
+
+For 2 consecutive months
+
+Same product and reserve category
+
+Severity:
+
+Medium 150-249 bps
+
+High 250-399 bps
+
+Critical 400+ bps
+
+⸻
+
+Material Shock
+
+Trigger:
+
+Reserve variance exceeds $5M
+
+AND
+
+Greater than 5% versus forecast
+
+⸻
+
+Quarter Close Risk
+
+Trigger:
+
+Open unresolved variances exceed $10M
+
+OR
+
+Critical finding remains open
+
+⸻
+
+Offset Risk
+
+Trigger:
+
+Quarter-level net variance appears small
+
+BUT
+
+Opposing category swings exceed $5M
+
+Purpose:
+
+Prevent netting from hiding risk.
+
+⸻
+
+Forecast Staleness
+
+Trigger:
+
+Forecast assumption unchanged for 2 quarters
+
+AND
+
+Actual experience has drifted by 100+ bps
+
+⸻
+
+Assumption Registry
+
+Purpose
+
+Create a living inventory of reserve assumptions.
+
+⸻
+
+Columns
+
+Product
+
+Reserve Category
+
+Channel
+
+Forecast Rate
+
+Current Actual Rate
+
+Drift
+
+Status
+
+Open Findings
+
+Last Updated
+
+Recommended Action
+
+⸻
+
+Status Logic
+
+Stable
+
+Less than 75 bps drift
+
+Watch
+
+75-149 bps drift
+
+Action Needed
+
+150+ bps drift for two consecutive months
+
+⸻
+
+Row Click
+
+Open Assumption Detail
+
+⸻
+
+Agent 2 — Rate Adjustment Agent
+
+Purpose
+
+Recommend reserve-rate changes before quarter close.
+
+This is the flagship agent.
+
+⸻
+
+Trigger
+
+Action Needed status
+
+OR
+
+Sustained Drift finding
+
+⸻
+
+Inputs
+
+Forecast Rate
+
+Actual Rates
+
+Gross Sales
+
+Reserve Dollars
+
+Related Alerts
+
+Historical Decisions
+
+Contract Changes
+
+Policy Changes
+
+⸻
+
+Recommendation Logic
+
+Use the sustained actual rate reflected in observed experience.
+
+Seeded Eliquis Example:
+
+Forecast Rate = 14.0%
+
+Observed Actual Rate = 17.9%
+
+Recommended Rate = 17.9%
+
+Change = +390 bps
+
+Reserve Impact = Calculated
+
+Net Sales Impact = Calculated
+
+⸻
+
+Output Card
+
+Current Forecast
+
+Recommended Rate
+
+Reserve Impact
+
+Net Sales Impact
+
+Evidence
+
+Recommendation
+
+Confidence
+
+⸻
+
+Evidence Section
+
+Example:
+
+Commercial rebate rate increased following PBM contract amendment.
+
+Actual rate exceeded forecast for two consecutive months.
+
+Variance exceeded $13M.
+
+No offsetting favorable events identified.
+
+⸻
+
+Actions
+
+Accept Recommendation
+
+Dismiss Recommendation
+
+Send for Review
+
+⸻
+
+Agent 3 — Variance Attribution Agent
+
+Purpose
+
+Convert reserve variance into a finance narrative.
+
+⸻
+
+Inputs
+
+Variance
+
+Volume
+
+Price
+
+Channel Mix
+
+Timing
+
+Rate Change
+
+Contract Events
+
+⸻
+
+Outputs
+
+What Happened
+
+Primary Driver
+
+Secondary Drivers
+
+Offsets
+
+Finance Interpretation
+
+Recommended Follow-Up
+
+⸻
+
+Example
+
+Commercial Rebates exceeded forecast by $14.2M.
+
+88% of variance was driven by a contract-driven rebate rate increase.
+
+Remaining variance was attributable to channel mix movement.
+
+Recommendation:
+
+Review forecast assumption and update reserve rate.
+
+⸻
+
+Quarterly Review Enhancements
+
+New Section
+
+Agent Findings
+
+Displays:
+
+Open Recommendations
+
+Open Findings
+
+Approvals Required
+
+Risk Exposure
+
+⸻
+
+New Section
+
+Decision History
+
+Displays:
+
+Decision
+
+Approver
+
+Amount
+
+Date
+
+Outcome
+
+Accuracy
+
+⸻
+
+Agent 4 — Outcome Learning Agent
+
+Purpose
+
+Create institutional memory.
+
+Not model retraining.
+
+Decision learning.
+
+⸻
+
+New Database Table
+
+decision_outcomes
+
+Fields:
+
+Decision ID
+
+Quarter
+
+Product
+
+Category
+
+Recommendation
+
+Approved Action
+
+Approved Amount
+
+Approver
+
+Approval Date
+
+Actual Outcome
+
+Variance After Decision
+
+Decision Quality
+
+Notes
+
+Created Date
+
+Updated Date
+
+⸻
+
+Decision Quality
+
+Correct
+
+Over-Reserved
+
+Under-Reserved
+
+Still Evaluating
+
+⸻
+
+Historical Comparison
+
+When a new recommendation is generated:
+
+Show similar historical decisions.
+
+Example:
+
+Similar event occurred Q3 2025.
+
+Approved reserve increase: $7.98M
+
+Following-quarter variance reduced to less than 50 bps.
+
+⸻
+
+Agent Workflow
+
+Step 1
+
+Reserve Sentinel identifies issue.
+
+Step 2
+
+Issue appears in Agent Center.
+
+Step 3
+
+Rate Adjustment Agent generates recommendation.
+
+Step 4
+
+Finance reviews evidence.
+
+Step 5
+
+Decision approved.
+
+Step 6
+
+Quarter closes.
+
+Step 7
+
+Outcome Learning Agent records results.
+
+Step 8
+
+Future recommendations reference prior outcomes.
+
+⸻
+
+Success Criteria
+
+A finance leader can:
+
+See reserve risks before quarter close.
+
+Identify assumptions drifting from reality.
+
+Understand why the variance occurred.
+
+Receive a recommendation.
+
+Approve the recommendation.
+
+Track outcome accuracy.
+
+Reference prior similar decisions.
+
+All without using a chatbot.
+
+⸻
+
+Demo Story
+
+Open Agent Center.
+
+Reserve Sentinel identifies Eliquis Commercial Rebates drift.
+
+Open recommendation.
+
+Rate Adjustment Agent recommends increasing reserve rate from 14.0% to 17.9%.
+
+Review supporting evidence.
+
+Approve recommendation.
+
+Quarterly Review updates.
+
+Decision enters Outcome History.
+
+Future recommendations reference this decision.
+
+Final message:
+
+The platform does not simply report reserve variances.
+
+It continuously monitors assumptions, recommends actions, captures decisions, and builds institutional knowledge over time.
