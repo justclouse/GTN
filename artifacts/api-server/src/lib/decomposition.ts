@@ -1,15 +1,9 @@
 import { db } from "@workspace/db";
 import { reserveDataTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
+import { decomposeFromVariance, type VarianceDecomposition } from "./decompositionCore";
 
-export interface VarianceDecomposition {
-  volumeEffect: number;
-  priceEffect: number;
-  channelMixEffect: number;
-  rateEffect: number;
-  timingEffect: number;
-  totalVariance: number;
-}
+export type { VarianceDecomposition } from "./decompositionCore";
 
 /**
  * Decompose a reserve variance against a SINGLE baseline: the forecast.
@@ -46,27 +40,12 @@ export async function computeDecomposition(
     );
 
   if (!currentRd) {
-    return { volumeEffect: 0, priceEffect: 0, channelMixEffect: 0, rateEffect: 0, timingEffect: 0, totalVariance: 0 };
+    return decomposeFromVariance(0);
   }
 
-  const totalVariance = currentRd.varianceDollars;
-
-  // Both the forecast rate and the actual rate are derived off the SAME gross
-  // (forecastRate = forecast/gross, actualRate = accrued/gross), so
-  // (actualRate − forecastRate) × gross is identically accrued − forecast =
-  // totalVariance. We assign rateEffect = totalVariance directly rather than
-  // recomputing from the float32-stored columns, so the decomposition
-  // reconciles EXACTLY to the variance with no sub-dollar drift. The actual and
-  // forecast rates themselves are surfaced by the recommendation payload; here
-  // the point is simply that 100% of the variance is reserve-rate drift.
-  const rateEffect = totalVariance;
-
-  return {
-    volumeEffect: 0,
-    priceEffect: 0,
-    channelMixEffect: 0,
-    rateEffect,
-    timingEffect: 0,
-    totalVariance,
-  };
+  // Delegate to the pure, DB-free decomposition rule (decompositionCore.ts) so
+  // the engine and the handoff acceptance test assert the identical property:
+  // 100% of the variance is reserve-rate / assumption drift and the five
+  // effects reconcile exactly to totalVariance.
+  return decomposeFromVariance(currentRd.varianceDollars);
 }

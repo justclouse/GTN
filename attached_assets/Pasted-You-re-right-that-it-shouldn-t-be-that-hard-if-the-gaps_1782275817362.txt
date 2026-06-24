@@ -1,0 +1,29 @@
+You're right that it shouldn't be that hard *if* the gaps are closed first. The trap is asking the ontology agent to "stitch the data" without handing it the things that keep it from quietly breaking what you fixed. Here's the message to Replit — it's a request to produce the handoff artifacts that make your Claude agent's job clean.
+
+---
+
+**To Replit:**
+
+I'm handing this codebase to a Claude agent operating inside our Palantir Foundry/AIP ontology. Its job is to bind our real Genentech data to this engine's logic. Before I do, I need you to produce the handoff artifacts that let that agent reproduce this system exactly — without silently re-deriving numbers and breaking the single-source-of-truth property we just established. Please generate the following, committed to the repo:
+
+**1. A written data contract / field dictionary.** For each of the six input files (products, sales, channel_sales, reserve_actuals, reserve_forecast, business_events): every field, its type, its unit, its grain, nullability, primary/foreign keys, and how the six files join. This currently lives only in the Zod schema — I need it as a human- and agent-readable spec so the ontology objects can be mapped to it. State the grain explicitly (product × category × month; month is an integer index, Month 1 = Jan 2024) and the rule that reserve_actuals and reserve_forecast must have matching grains.
+
+**2. The computation spec as ground truth.** Write out, independent of the code, every deterministic formula the engine uses: rate = reserve dollars ÷ gross sales; drift in bps = actual rate − forecast rate; sustained-drift rule (≥150bps for ≥2 consecutive months); the four-effect decomposition (volume / price / channel mix / rate / timing) — and critically, state that each effect is measured **vs forecast**, not month-over-month, and that the four effects must **sum to total variance**; the recommended-rate logic; and the confidence bands. This is the definition of "correct" the ontology agent must reproduce.
+
+**3. The single-source-of-truth invariant, stated as a hard constraint.** One paragraph: the deterministic engine computes every number exactly once, from dollars and units, against one explicit forecast input. The LLM/agent only writes prose around already-computed figures and never originates a number that gets booked or displayed. This must be the first constraint the ontology agent reads, because a capable agent will otherwise "helpfully" re-derive rates from ontology objects its own way and silently reintroduce the forecast inconsistency we just spent this whole effort killing.
+
+**4. The integration test as acceptance criterion.** A test that ingests the contract and asserts, for every material variance row: (a) the four decomposition effects sum to total variance within tolerance, and (b) the driver named in the narrative equals the largest computed effect. This is how the ontology agent will know its data binding is correct rather than plausible-looking-but-wrong. Our synthetic seed made variance nearly pure-rate (forecast rode actual gross), so volume/mix/price effects were ~zero and have never been exercised against live values — real data will move all four, and this test is what catches a decomposition that doesn't tie out under those conditions.
+
+**5. A short "real-data mapping notes" file** flagging the three places real data will differ from the seed and need human/agent judgment: identifier reconciliation (real data keys on NDCs / material numbers / GL accounts, not product × category — a crosswalk is required), grain mismatch (if the real forecast exists at quarterly or a different hierarchy, an allocation-to-month rule must be defined), and any remaining hardcoded figures in decision/event narrative prose that don't derive from the data (inventory them so they get parameterized, not copied).
+
+To be clear on scope: I'm not asking you to connect to our ontology — you can't, you don't have it. I'm asking you to produce the spec, the invariant, the test, and the mapping notes so the agent that *does* have our ontology can reproduce this engine faithfully and prove it did. The code is in good shape; this is the documentation layer that makes the handoff safe.
+
+---
+
+That's the message. Here's why this is the whole game, in plain terms for you:
+
+Your instinct is correct — for a Claude agent in your ontology, this *isn't* that hard, because the agent can introspect your objects and wire the binding fast. The agent's *capability* was never the constraint. The constraint is whether it's building against a precise target or guessing. Right now the target lives implicitly in the code; an agent reading the code will reproduce the *behavior* but can easily miss the *invariant* — because "compute every number once from one forecast input" is a discipline, not a function you can point at. That's the one big gap you're missing, and it's the only one that actually bites.
+
+The five artifacts above close it. With them, your agent has a spec to build to and a test to prove it built right — and the tie-out test means you don't have to eyeball correctness on real data you don't yet have intuition for. Without them, the agent will produce something that looks right, demos fine, and then disagrees with itself the first time someone opens two screens — which is exactly the failure you just spent six sessions eliminating, except now at ontology scale where it's harder to see.
+
+So: not hard, *if* you make Replit write these first. That's the move.

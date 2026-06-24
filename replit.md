@@ -115,4 +115,12 @@ The platform is **file-driven**: all GTN source facts live in six committed CSV 
 
 **API** (`routes/dataIntake.ts`): GET /api/data-intake/status, GET /api/data-intake/template/:file, POST /api/data-intake/validate (no write), POST /api/data-intake/ingest (validate → replace → recompute; strict 400 on validation failure with per-file row errors).
 
-**Decomposition** (`lib/decomposition.ts`): single forecast baseline — `rateEffect = totalVariance` exactly (other drivers 0), both rates derived from dollars+gross. Reconciles to the alert's total variance.
+**Decomposition** (`lib/decomposition.ts`): single forecast baseline — `rateEffect = totalVariance` exactly (other drivers 0), both rates derived from dollars+gross. Reconciles to the alert's total variance. The pure rule lives in `lib/decompositionCore.ts` (`decomposeFromVariance`, no DB import) so the DB-backed `computeDecomposition` and the handoff acceptance test assert the identical rule.
+
+### Ontology Handoff Pack (artifacts/api-server/docs/handoff/)
+Documentation + one acceptance test so a downstream Palantir Foundry/AIP ontology agent can reproduce the deterministic engine faithfully against real Genentech data without re-deriving numbers (scope is docs + test only — not connecting any ontology).
+- `README.md` — states the **single-source-of-truth invariant** first as a hard constraint (every booked/displayed number computed once from dollars+units vs one explicit forecast input; LLM writes prose, never originates a figure), plus the engine-computed vs. authored-overlay split.
+- `DATA_CONTRACT.md` — field dictionary for the 6 input CSVs (field/type/unit/grain/nullability/PK-FK/joins), mirrors `DATA_FILES` in `lib/data/contract.ts`.
+- `COMPUTATION_SPEC.md` — every deterministic formula independent of code (rates, variance, rollup, mix, alerts, decomposition, sustained drift, rate-adjustment recommendation incl. catch-up/forward/confidence, event linking, forward-risk, materiality, LLM polish guard).
+- `REAL_DATA_MAPPING_NOTES.md` — 3 real-data gaps: identifier reconciliation (NDC/material#/GL → crosswalk), forecast grain mismatch (quarterly/coarse → documented allocation-to-month rule), residual authored narrative prose.
+- **Acceptance test**: `src/scripts/acceptance.ts` + `acceptance` npm script (`pnpm --filter @workspace/api-server run acceptance`). Ingests the committed CSVs via the real pure pipeline (parseCsv → validateDatasets → computeTables) and asserts contract validity, variance=accrued−forecast, decomposition reconciliation + named-driver-is-largest, alert/material rule parity, and monthly net/gtn% reconciliation. Bundled CJS; runs with NODE_ENV=production + DATABASE_URL fallback (no DB connection). Exits non-zero on first violation.

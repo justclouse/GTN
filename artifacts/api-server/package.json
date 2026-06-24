@@ -7,6 +7,7 @@
     "dev": "export NODE_ENV=development && pnpm run build && pnpm run start",
     "build": "node ./build.mjs",
     "generate-data": "esbuild src/scripts/generateData.ts --bundle --platform=node --format=esm --outfile=dist/generateData.mjs && node dist/generateData.mjs",
+    "acceptance": "esbuild src/scripts/acceptance.ts --bundle --platform=node --format=cjs --outfile=dist/acceptance.cjs && NODE_ENV=production DATABASE_URL=\"${DATABASE_URL:-postgres://acceptance/none}\" node dist/acceptance.cjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },

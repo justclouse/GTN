@@ -1,2 +1,3 @@
 - [GTN Co-Pilot conventions](gtn-copilot.md) — Orval hooks need explicit queryKey; decision endpoint is /decision; OPEN reset clears overlay metadata; re-seed via DELETE seeded + bump SEED_VERSION.
 - [GTN file-driven data architecture](gtn-data-architecture.md) — source-of-truth is 6 CSVs → ingest → computed tables; forecast is an explicit input column (dollars/gross); flagship numbers are data-derived, keep replit.md in sync.
+- [Standalone esbuild+node scripts](standalone-esbuild-node-scripts.md) — bundling a script that imports @workspace/db/pino: use --format=cjs (pg), a DATABASE_URL fallback (db throws on import), and NODE_ENV=production (avoid pino worker crash at exit).
