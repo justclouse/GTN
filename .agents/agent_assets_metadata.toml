@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "s2NU0sfi_fYa23XOvk8fD"
+uri = "file://exports/gtn-backend.tar.gz"
+type = "unspecified"
+title = "GTN Reserves AI Co-Pilot — Full Backend (portable workspace)"
