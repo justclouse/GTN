@@ -12,3 +12,15 @@ id = "4LTZ2hB3W2dZfO9l_HrJQ"
 uri = "file://exports/gtn-backend-source.txt"
 type = "text"
 title = "GTN Backend — Full Source Dump (all 181 files, one text file)"
+
+[[outputs]]
+id = "61tUNOtgduUUDJYqrnZq-"
+uri = "file://exports/gtn-fullstack.tar.gz"
+type = "unspecified"
+title = "GTN Co-Pilot — FULL-STACK (UI + Backend) — tarball"
+
+[[outputs]]
+id = "7kzLt94Tt8MOgl-TaVn23"
+uri = "file://exports/gtn-fullstack-source.txt"
+type = "text"
+title = "GTN Co-Pilot — FULL-STACK Source Dump (all 270 files, one text file)"
