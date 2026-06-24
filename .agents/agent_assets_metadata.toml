@@ -6,3 +6,9 @@ id = "s2NU0sfi_fYa23XOvk8fD"
 uri = "file://exports/gtn-backend.tar.gz"
 type = "unspecified"
 title = "GTN Reserves AI Co-Pilot — Full Backend (portable workspace)"
+
+[[outputs]]
+id = "4LTZ2hB3W2dZfO9l_HrJQ"
+uri = "file://exports/gtn-backend-source.txt"
+type = "text"
+title = "GTN Backend — Full Source Dump (all 181 files, one text file)"
