@@ -1,0 +1,25 @@
+This is a strong audit and Replit did exactly the right thing — but notice what it actually verified versus what you flagged. It confirmed *plumbing integrity*. It did not touch the *baseline inconsistency* that was the real problem in the screenshots. Don't let the green checkmarks lull you; they're answering a different question than the one that'll come up in the demo.
+
+What Replit verified, and it's genuinely good:
+
+The agents compute from the DB with no per-product hardcoding — no `if productCode === "CARD"` anywhere. That's the thing that matters most for "drop in real data and it still works," and it's the honest answer to the "how does this scale" interview question. The drift is created by seeded *numbers*, not a special code path. Keep that fact in your pocket — it's exactly what a skeptical CFO or auditor wants to hear.
+
+The integrity guard is a real catch. The silent-zero failure mode it found (reserve row with no matching gross → rate silently becomes 0% → agents go quiet with no error) is precisely the kind of thing that would make a real-data pilot look broken for no visible reason. Surfacing it loudly instead is the right call. Good instinct by the agent to harden that rather than just note it.
+
+But here's the gap, and it's the important part:
+
+**Replit just told you the root cause of your screenshot problem, and may not have realized it.** Read this line again: *"the agents derive every reserve rate as accruedReserveDollars / grossSalesDollars… they do not read the stored reserveRatePct column."*
+
+That's the answer to why your screens disagreed. The agents compute one *actual* rate from dollars ÷ gross. But the **forecast** baseline is where the inconsistency lives — the Variance Attribution drawer cited forecast 14.0%, the Rate Adjustment headline cited 15.9%, the evidence table showed 13.6/13.5/15.9%. Replit's audit verified the *actual*-rate derivation is consistent. It said nothing about whether all four agents pull the *forecast* from the same field and the same vintage. That's still unverified, and it's the thing that produced the self-contradicting Nov drawer (99% channel mix vs. "rate is stale at 14%").
+
+So the audit closed the real-data-portability question but left the demo-correctness question open.
+
+Two things to send back to Replit:
+
+First, the question it didn't answer: *"Confirm every agent derives the forecast rate from the same source field and the same forecast vintage. The Variance Attribution drawer shows forecast 14.0% while the Rate Adjustment and Evidence views show 15.9% for the same Eliquis Commercial Rebates assumption. Either unify to one baseline or label each rate with its vintage (Original Plan vs Current Forecast)."* This is the must-fix from the screenshots and the audit didn't touch it.
+
+Second, a follow-on to the channel-mix contradiction: *"In the Nov Eliquis decomposition, the rate effect is −$228K (−1%) but the narrative says the rate is stale by 390bps. Confirm the decomposition's rate-effect term is computed against the same forecast the narrative cites — right now they appear to use different baselines, which is why mix shows 99% and rate shows ~0%."*
+
+One small thing worth doing while you're in there: the audit notes `reserveRatePct` is stored but never read. Either wire the agents to use it as the labeled forecast baseline, or drop the column — a stored-but-ignored rate field is itself a future source of "which number is right" confusion, exactly the genus of bug you just hit.
+
+Net: the engine is portable and honest, which is the hard part and now done. The remaining work is purely making the *forecast* baseline single-sourced and labeled so the screens stop contradicting each other. Replit fixed the pipe; you still need it to fix the ruler.
