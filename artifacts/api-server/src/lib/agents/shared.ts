@@ -7,6 +7,7 @@ import {
   businessEventsTable,
 } from "@workspace/db";
 import type { BusinessEvent } from "@workspace/db";
+import { logger } from "../logger";
 
 // ──────────────────────────────────────────────────────────────────────────
 // Reserve Intelligence Agents — shared engine primitives.
@@ -137,6 +138,29 @@ export async function loadSnapshot(): Promise<DataSnapshot> {
   for (const m of monthlyRows) grossByKey.set(`${m.productCode}|${m.month}`, m.grossSalesDollars);
 
   const latestMonth = monthlyRows.reduce((mx, m) => Math.max(mx, m.month), 1);
+
+  // Data-integrity guard: agents derive every reserve rate from
+  // accrued/forecast dollars ÷ gross sales (joined monthly_data ↔ reserve_data by
+  // productCode+month). A reserve_data row with no matching gross would silently
+  // yield a 0% rate and suppress all findings — so surface the gap loudly instead
+  // of failing quietly when a real source-data pipeline is dropped in.
+  const missingGross = reserveRows.filter(
+    (r) => !((grossByKey.get(`${r.productCode}|${r.month}`) ?? 0) > 0),
+  );
+  if (missingGross.length > 0) {
+    const sample = missingGross
+      .slice(0, 10)
+      .map((r) => `${r.productCode}|m${r.month}`)
+      .join(", ");
+    logger.warn(
+      {
+        missingGrossCount: missingGross.length,
+        reserveRowCount: reserveRows.length,
+        sample,
+      },
+      "Reserve Intelligence: reserve_data rows have no matching monthly_data gross sales (productCode+month). Their rates resolve to 0% and agents will not flag them. Ensure monthly_data has a row for every (productCode, month) present in reserve_data.",
+    );
+  }
 
   const cells: RateCell[] = reserveRows.map((r) => {
     const gross = grossByKey.get(`${r.productCode}|${r.month}`) ?? 0;

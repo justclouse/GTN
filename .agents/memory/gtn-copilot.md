@@ -27,6 +27,27 @@ Resetting a rate recommendation to `OPEN` clears `decidedBy`/`decidedAt`/`note` 
 an undecided rec. **Why:** this is an auditor-defensible tool; overlays are the only
 persisted state and must not lie about who decided what.
 
+## Agent rate derivation — the critical top-down wiring fact
+The Reserve Intelligence agents do **not** read `reserve_data.reserveRatePct`. Every
+rate (and therefore every drift/finding/recommendation) is **derived** in
+`loadSnapshot` (agents/shared.ts) as `accruedReserveDollars / grossSalesDollars` and
+`forecastReserveDollars / grossSalesDollars`, joining `monthly_data` ↔ `reserve_data`
+by `productCode + month`.
+**Why it matters:** a `reserve_data` row with no matching `monthly_data` gross
+resolves to a 0% rate (the `?? 0` fallback) → driftBps 0 → agents silently flag
+nothing. A `loadSnapshot` integrity guard now logs a `logger.warn` listing the
+missing (productCode, month) pairs so a real source-data drop-in surfaces the gap
+instead of failing quietly.
+**How to apply:** when loading real source data, ensure `monthly_data` has a row with
+`gross_sales_dollars > 0` for **every** (productCode, month) present in
+`reserve_data`. `month` is an integer index, not a date.
+
+## Time epoch coupling
+`month` is a 1-based integer index where **Month 1 = Jan 2024** (hardcoded in the
+agents/shared.ts time helpers). Drift/variance/materiality math is epoch-independent
+(all relative), but the displayed year/quarter **labels** assume the 2024 base. Real
+data must follow the same month-index convention or the labels (not the math) drift.
+
 ## Re-seeding
 Seeding is gated by the `seeded` table + a `SEED_VERSION` string. To force re-seed:
 `DELETE FROM seeded;` then restart the api-server workflow. Bump `SEED_VERSION` when
