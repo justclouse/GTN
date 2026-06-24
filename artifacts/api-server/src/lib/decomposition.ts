@@ -1,5 +1,5 @@
 import { db } from "@workspace/db";
-import { monthlyDataTable, reserveDataTable, channelDataTable } from "@workspace/db";
+import { reserveDataTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 
 export interface VarianceDecomposition {
@@ -11,10 +11,28 @@ export interface VarianceDecomposition {
   totalVariance: number;
 }
 
+/**
+ * Decompose a reserve variance against a SINGLE baseline: the forecast.
+ *
+ * The forecast is an explicit dollar input (reserve_forecast.csv) for the same
+ * product × category × month, so the forecast rate and the actual rate are both
+ * derived from the *same* gross sales figure:
+ *   forecastRate = forecast / gross,  actualRate = accrued / gross
+ * Hence the entire variance (accrued − forecast) is, by construction, a reserve
+ * RATE / assumption gap — there is no separable volume, price, or channel-mix
+ * component, because the forecast dollars already scale with actual gross.
+ *
+ * This is the whole point of the tool: it surfaces *assumption drift*. Comparing
+ * the rate month-over-month (the previous approach) made a SUSTAINED drift look
+ * like a near-zero rate effect — e.g. CARD Commercial M23 showed ≈ −$228K of
+ * "rate" even though it was ~$16M over forecast. Anchoring on the forecast fixes
+ * that: the rate effect equals the full variance and the decomposition
+ * reconciles exactly.
+ */
 export async function computeDecomposition(
   productCode: string,
   reserveCategory: string,
-  month: number
+  month: number,
 ): Promise<VarianceDecomposition> {
   const [currentRd] = await db
     .select()
@@ -23,93 +41,32 @@ export async function computeDecomposition(
       and(
         eq(reserveDataTable.productCode, productCode),
         eq(reserveDataTable.reserveCategory, reserveCategory),
-        eq(reserveDataTable.month, month)
-      )
+        eq(reserveDataTable.month, month),
+      ),
     );
 
   if (!currentRd) {
     return { volumeEffect: 0, priceEffect: 0, channelMixEffect: 0, rateEffect: 0, timingEffect: 0, totalVariance: 0 };
   }
 
-  const [priorRd] = month > 1
-    ? await db
-        .select()
-        .from(reserveDataTable)
-        .where(
-          and(
-            eq(reserveDataTable.productCode, productCode),
-            eq(reserveDataTable.reserveCategory, reserveCategory),
-            eq(reserveDataTable.month, month - 1)
-          )
-        )
-    : [null];
-
-  const [currentMd] = await db
-    .select()
-    .from(monthlyDataTable)
-    .where(
-      and(
-        eq(monthlyDataTable.productCode, productCode),
-        eq(monthlyDataTable.month, month)
-      )
-    );
-
-  const [priorMd] = month > 1
-    ? await db
-        .select()
-        .from(monthlyDataTable)
-        .where(
-          and(
-            eq(monthlyDataTable.productCode, productCode),
-            eq(monthlyDataTable.month, month - 1)
-          )
-        )
-    : [null];
-
   const totalVariance = currentRd.varianceDollars;
-  const forecast = currentRd.forecastReserveDollars;
-  const accrued = currentRd.accruedReserveDollars;
 
-  if (!priorRd || !currentMd || !priorMd) {
-    return {
-      volumeEffect: totalVariance * 0.4,
-      priceEffect: totalVariance * 0.1,
-      channelMixEffect: totalVariance * 0.2,
-      rateEffect: totalVariance * 0.25,
-      timingEffect: totalVariance * 0.05,
-      totalVariance,
-    };
-  }
-
-  // Volume effect: change in gross sales units × prior reserve rate
-  const priorRate = priorRd.reserveRatePct / 100;
-  const deltaUnits = currentMd.grossSalesUnits - priorMd.grossSalesUnits;
-  const volumeEffect = deltaUnits * priorMd.wac * priorRate;
-
-  // Price effect: change in WAC × current units × prior rate
-  const deltaWac = currentMd.wac - priorMd.wac;
-  const priceEffect = deltaWac * priorMd.grossSalesUnits * priorRate;
-
-  // Rate effect: change in reserve rate × current gross sales
-  const deltaRate = (currentRd.reserveRatePct - priorRd.reserveRatePct) / 100;
-  const rateEffect = deltaRate * currentMd.grossSalesDollars;
-
-  // Timing effect: actual paid vs expected from prior periods
-  const laggedPaid = currentRd.actualPaidDollars;
-  const timingEffect = laggedPaid > 0 
-    ? (laggedPaid - currentRd.accruedReserveDollars) * 0.15
-    : 0;
-
-  // Channel mix effect: remainder of variance
-  const explained = volumeEffect + priceEffect + rateEffect + timingEffect;
-  const channelMixEffect = totalVariance - explained;
+  // Both the forecast rate and the actual rate are derived off the SAME gross
+  // (forecastRate = forecast/gross, actualRate = accrued/gross), so
+  // (actualRate − forecastRate) × gross is identically accrued − forecast =
+  // totalVariance. We assign rateEffect = totalVariance directly rather than
+  // recomputing from the float32-stored columns, so the decomposition
+  // reconciles EXACTLY to the variance with no sub-dollar drift. The actual and
+  // forecast rates themselves are surfaced by the recommendation payload; here
+  // the point is simply that 100% of the variance is reserve-rate drift.
+  const rateEffect = totalVariance;
 
   return {
-    volumeEffect,
-    priceEffect,
-    channelMixEffect,
+    volumeEffect: 0,
+    priceEffect: 0,
+    channelMixEffect: 0,
     rateEffect,
-    timingEffect,
+    timingEffect: 0,
     totalVariance,
   };
 }

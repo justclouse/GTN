@@ -199,6 +199,29 @@ export const insertDecisionOutcomeSchema = createInsertSchema(decisionOutcomesTa
 export type InsertDecisionOutcome = z.infer<typeof insertDecisionOutcomeSchema>;
 export type DecisionOutcome = typeof decisionOutcomesTable.$inferSelect;
 
+// Ingestion audit trail — one row per successful load of the source datasets
+// into the computed core tables (whether from the committed CSVs at seed time
+// or from an operator upload via the Data Intake page).
+export const ingestionRunsTable = pgTable("ingestion_runs", {
+  id: serial("id").primaryKey(),
+  // "seed" (disk CSVs at startup) | "upload" (Data Intake page)
+  source: text("source").notNull(),
+  status: text("status").notNull().default("SUCCESS"), // SUCCESS | FAILED
+  productCount: integer("product_count").notNull().default(0),
+  monthlyRowCount: integer("monthly_row_count").notNull().default(0),
+  reserveRowCount: integer("reserve_row_count").notNull().default(0),
+  channelRowCount: integer("channel_row_count").notNull().default(0),
+  alertCount: integer("alert_count").notNull().default(0),
+  eventCount: integer("event_count").notNull().default(0),
+  note: text("note").notNull().default(""),
+  ranBy: text("ran_by"),
+  ranAt: timestamp("ran_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const insertIngestionRunSchema = createInsertSchema(ingestionRunsTable).omit({ id: true, ranAt: true });
+export type InsertIngestionRun = z.infer<typeof insertIngestionRunSchema>;
+export type IngestionRun = typeof ingestionRunsTable.$inferSelect;
+
 export const seededTable = pgTable("seeded", {
   id: serial("id").primaryKey(),
   done: boolean("done").notNull().default(false),

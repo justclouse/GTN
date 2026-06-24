@@ -910,6 +910,131 @@ export interface AgentCenterResult {
   agents: AgentCard[];
 }
 
+export type DataFileKey = (typeof DataFileKey)[keyof typeof DataFileKey];
+
+export const DataFileKey = {
+  products: "products",
+  sales: "sales",
+  channel_sales: "channel_sales",
+  reserve_actuals: "reserve_actuals",
+  reserve_forecast: "reserve_forecast",
+  business_events: "business_events",
+} as const;
+
+export type DataFileColumnType =
+  (typeof DataFileColumnType)[keyof typeof DataFileColumnType];
+
+export const DataFileColumnType = {
+  string: "string",
+  number: "number",
+  integer: "integer",
+  boolean: "boolean",
+  enum: "enum",
+} as const;
+
+export interface DataFileColumn {
+  name: string;
+  type: DataFileColumnType;
+  required: boolean;
+  description: string;
+  enumValues?: string[];
+}
+
+export interface DataFileSpec {
+  key: DataFileKey;
+  filename: string;
+  title: string;
+  grain: string;
+  description: string;
+  columns: DataFileColumn[];
+}
+
+export interface DataIntakeCounts {
+  products: number;
+  monthlyData: number;
+  reserveData: number;
+  channelData: number;
+  alerts: number;
+  businessEvents: number;
+}
+
+export interface IngestionRun {
+  id: number;
+  source: string;
+  status: string;
+  productCount: number;
+  monthlyRowCount: number;
+  reserveRowCount: number;
+  channelRowCount: number;
+  alertCount: number;
+  eventCount: number;
+  note: string;
+  /** @nullable */
+  ranBy: string | null;
+  ranAt: string;
+}
+
+export interface DataIntakeStatus {
+  contract: DataFileSpec[];
+  counts: DataIntakeCounts;
+  lastRun: IngestionRun | null;
+  recentRuns: IngestionRun[];
+}
+
+export interface DataIntakeTemplate {
+  file: DataFileKey;
+  filename: string;
+  content: string;
+  rowCount: number;
+}
+
+export interface RowError {
+  row: number;
+  column: string;
+  message: string;
+}
+
+export interface ValidateFileRequest {
+  file: DataFileKey;
+  content: string;
+}
+
+export interface ValidateFileResult {
+  ok: boolean;
+  file: DataFileKey;
+  rowCount: number;
+  errors: RowError[];
+}
+
+/**
+ * CSV content per input file. Files omitted fall back to the current dataset.
+ */
+export interface IngestFileInput {
+  products?: string;
+  sales?: string;
+  channel_sales?: string;
+  reserve_actuals?: string;
+  reserve_forecast?: string;
+  business_events?: string;
+}
+
+export interface IngestRequest {
+  files: IngestFileInput;
+  ranBy?: string;
+}
+
+export interface FileErrors {
+  file: DataFileKey;
+  errors: RowError[];
+}
+
+export interface IngestResult {
+  ok: boolean;
+  run: IngestionRun | null;
+  errorsByFile: FileErrors[];
+  message: string;
+}
+
 export type ListMonthlyDataParams = {
   productCode?: string;
   startMonth?: number;

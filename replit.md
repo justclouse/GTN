@@ -86,7 +86,7 @@ Transforms the monitoring dashboard into a "Reserve Intelligence Platform". An A
 - `/agents/outcomes` — **Outcome Learning agent**. The feedback loop: every approved decision scored CORRECT / OVER_RESERVED / UNDER_RESERVED / STILL_EVALUATING. Accuracy % + avg residual drift feed the Rate Adjustment confidence scores. GET /api/agents/outcomes.
 
 #### Flagship demo story
-CARD (Eliquis) Commercial_Rebates sustained drift: forecast stays stale at ~15.9% while actuals hold at ~17.7% across months 22-24. Sentinel's SUSTAINED_RATE_DRIFT fires (+380bps peak); Rate Adjustment recommends INCREASE to 17.7% (+179bps vs forecast), ~$43.2M catch-up booking, ~$23M/quarter forward, linked to recurring event BE-2025-CARD-001 (PBM Tier-2 rebate amendment). It is the single ACTION_NEEDED assumption.
+CARD (Eliquis) Commercial_Rebates sustained drift: forecast stays flat-stale at 14.0% while actuals hold at ~17.9% across months 22-24. Sentinel's SUSTAINED_RATE_DRIFT fires (~+390bps); Rate Adjustment recommends INCREASE to ~17.9% (~+389bps vs forecast), ~$50.3M catch-up booking, forward quarterly impact, linked to recurring event BE-2025-CARD-001 (PBM Tier-2 rebate amendment). It is the single ACTION_NEEDED assumption.
 
 #### Shared UI
 `src/lib/agent-ui.tsx` holds the agent visual vocabulary (SeverityBadge, AgentStatusBadge, AssumptionStatusBadge, ConfidenceBadge, RecStatusBadge, QualityBadge, FINDING_TYPE_ICON, formatCategory, formatBps). "Agents" nav item (Bot icon) in layout.tsx.
@@ -100,4 +100,19 @@ CARD (Eliquis) Commercial_Rebates sustained drift: forecast stays stale at ~15.9
 - Engine libs (lib): sentinel, assumptionRegistry, rateAdjustment, varianceAttribution, agentSummary — pure functions computing from the DB. API route file: artifacts/api-server/src/routes/agents.ts.
 
 ### Re-seeding the demo
-Seeding is gated by the `seeded` table. To force a re-seed: `DELETE FROM seeded;` then restart the api-server workflow. Current SEED_VERSION = 2026-06-23.v8.
+Seeding is gated by the `seeded` table. To force a re-seed: `DELETE FROM seeded;` then restart the api-server workflow. Current SEED_VERSION = 2026-06-24.v10.
+
+### Data Intake architecture (file-driven source-of-truth)
+The platform is **file-driven**: all GTN source facts live in six committed CSV input files under `artifacts/api-server/data/` — the contract a data team (e.g. Genentech via Palantir AIP) populates from their core ontology. Everything downstream (rates, variances, alerts, agent findings) is **computed** from these inputs.
+
+**The six input files** (`products`, `sales`, `channel_sales`, `reserve_actuals`, `reserve_forecast`, `business_events`). Forecast is an **explicit input column** (`reserve_forecast.csv` — one `forecast_dollars` per product×category×month). Every rate is derived as dollars/gross from a single source — this is what killed the old forecast-rate contradiction (14.0/15.9/13.6). Decisions/reviews/outcomes remain code-seeded demo overlays (institutional history, not GTN source facts).
+
+**Pipeline**: 6 CSVs → validate (Zod, per the contract) → compute & load the existing tables (`monthly_data`, `channel_data`, `reserve_data`, `alerts`, `business_events`) → all existing downstream code keeps working unchanged.
+
+**Engine libs** (`artifacts/api-server/src/lib/data/`): `contract.ts` (Zod row schemas + `DATA_FILES` specs — single source for column names/types), `generate.ts` (mock-data generator, `generate-data` npm script, emits the CSVs), `csv.ts` (parse/stringify), `ingest.ts` (read → validate → compute → load). `seedData.ts` calls `ingestFromDataDir()` then seeds overlays.
+
+**Page** `/data-intake` (Database icon nav). Shows the contract (6 files + columns), live table counts, last run, per-file download/upload + validation errors, and an Ingest & Recompute action that replaces the dataset and recomputes everything. `ingestionRunsTable` records every run (seed + upload), surfaced as ingestion history.
+
+**API** (`routes/dataIntake.ts`): GET /api/data-intake/status, GET /api/data-intake/template/:file, POST /api/data-intake/validate (no write), POST /api/data-intake/ingest (validate → replace → recompute; strict 400 on validation failure with per-file row errors).
+
+**Decomposition** (`lib/decomposition.ts`): single forecast baseline — `rateEffect = totalVariance` exactly (other drivers 0), both rates derived from dollars+gross. Reconciles to the alert's total variance.

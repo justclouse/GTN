@@ -25,12 +25,17 @@ import type {
   AuditPack,
   ChannelData,
   DashboardData,
+  DataFileKey,
+  DataIntakeStatus,
+  DataIntakeTemplate,
   ErrorResponse,
   GetPeriodKpisParams,
   GetTrendDataParams,
   GetVarianceAttributionsParams,
   HealthStatus,
   HeatmapCell,
+  IngestRequest,
+  IngestResult,
   ListAlertsParams,
   ListChannelDataParams,
   ListMonthlyDataParams,
@@ -51,6 +56,8 @@ import type {
   TrendDataPoint,
   UpdateAlertStatusBody,
   UpdateRecommendationStatusBody,
+  ValidateFileRequest,
+  ValidateFileResult,
   VarianceAttribution,
 } from "./api.schemas";
 
@@ -2682,3 +2689,339 @@ export function useGetOutcomeLearning<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Data intake status — input contract, current table counts, and recent ingestion runs
+ */
+export const getGetDataIntakeStatusUrl = () => {
+  return `/api/data-intake/status`;
+};
+
+export const getDataIntakeStatus = async (
+  options?: RequestInit,
+): Promise<DataIntakeStatus> => {
+  return customFetch<DataIntakeStatus>(getGetDataIntakeStatusUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetDataIntakeStatusQueryKey = () => {
+  return [`/api/data-intake/status`] as const;
+};
+
+export const getGetDataIntakeStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDataIntakeStatus>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getDataIntakeStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetDataIntakeStatusQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getDataIntakeStatus>>
+  > = ({ signal }) => getDataIntakeStatus({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDataIntakeStatus>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetDataIntakeStatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getDataIntakeStatus>>
+>;
+export type GetDataIntakeStatusQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Data intake status — input contract, current table counts, and recent ingestion runs
+ */
+
+export function useGetDataIntakeStatus<
+  TData = Awaited<ReturnType<typeof getDataIntakeStatus>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getDataIntakeStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetDataIntakeStatusQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Download the current CSV for one input file (usable as a template)
+ */
+export const getGetDataIntakeTemplateUrl = (file: DataFileKey) => {
+  return `/api/data-intake/template/${file}`;
+};
+
+export const getDataIntakeTemplate = async (
+  file: DataFileKey,
+  options?: RequestInit,
+): Promise<DataIntakeTemplate> => {
+  return customFetch<DataIntakeTemplate>(getGetDataIntakeTemplateUrl(file), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetDataIntakeTemplateQueryKey = (file: DataFileKey) => {
+  return [`/api/data-intake/template/${file}`] as const;
+};
+
+export const getGetDataIntakeTemplateQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDataIntakeTemplate>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  file: DataFileKey,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDataIntakeTemplate>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetDataIntakeTemplateQueryKey(file);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getDataIntakeTemplate>>
+  > = ({ signal }) =>
+    getDataIntakeTemplate(file, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!file,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDataIntakeTemplate>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetDataIntakeTemplateQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getDataIntakeTemplate>>
+>;
+export type GetDataIntakeTemplateQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Download the current CSV for one input file (usable as a template)
+ */
+
+export function useGetDataIntakeTemplate<
+  TData = Awaited<ReturnType<typeof getDataIntakeTemplate>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  file: DataFileKey,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getDataIntakeTemplate>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetDataIntakeTemplateQueryOptions(file, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Validate a single uploaded CSV against the contract (no write)
+ */
+export const getValidateDataIntakeFileUrl = () => {
+  return `/api/data-intake/validate`;
+};
+
+export const validateDataIntakeFile = async (
+  validateFileRequest: ValidateFileRequest,
+  options?: RequestInit,
+): Promise<ValidateFileResult> => {
+  return customFetch<ValidateFileResult>(getValidateDataIntakeFileUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(validateFileRequest),
+  });
+};
+
+export const getValidateDataIntakeFileMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof validateDataIntakeFile>>,
+    TError,
+    { data: BodyType<ValidateFileRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof validateDataIntakeFile>>,
+  TError,
+  { data: BodyType<ValidateFileRequest> },
+  TContext
+> => {
+  const mutationKey = ["validateDataIntakeFile"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof validateDataIntakeFile>>,
+    { data: BodyType<ValidateFileRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return validateDataIntakeFile(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ValidateDataIntakeFileMutationResult = NonNullable<
+  Awaited<ReturnType<typeof validateDataIntakeFile>>
+>;
+export type ValidateDataIntakeFileMutationBody = BodyType<ValidateFileRequest>;
+export type ValidateDataIntakeFileMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Validate a single uploaded CSV against the contract (no write)
+ */
+export const useValidateDataIntakeFile = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof validateDataIntakeFile>>,
+    TError,
+    { data: BodyType<ValidateFileRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof validateDataIntakeFile>>,
+  TError,
+  { data: BodyType<ValidateFileRequest> },
+  TContext
+> => {
+  return useMutation(getValidateDataIntakeFileMutationOptions(options));
+};
+
+/**
+ * @summary Validate, replace the dataset, and recompute every derived table
+ */
+export const getIngestDataIntakeUrl = () => {
+  return `/api/data-intake/ingest`;
+};
+
+export const ingestDataIntake = async (
+  ingestRequest: IngestRequest,
+  options?: RequestInit,
+): Promise<IngestResult> => {
+  return customFetch<IngestResult>(getIngestDataIntakeUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(ingestRequest),
+  });
+};
+
+export const getIngestDataIntakeMutationOptions = <
+  TError = ErrorType<IngestResult>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof ingestDataIntake>>,
+    TError,
+    { data: BodyType<IngestRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof ingestDataIntake>>,
+  TError,
+  { data: BodyType<IngestRequest> },
+  TContext
+> => {
+  const mutationKey = ["ingestDataIntake"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof ingestDataIntake>>,
+    { data: BodyType<IngestRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return ingestDataIntake(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type IngestDataIntakeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof ingestDataIntake>>
+>;
+export type IngestDataIntakeMutationBody = BodyType<IngestRequest>;
+export type IngestDataIntakeMutationError = ErrorType<IngestResult>;
+
+/**
+ * @summary Validate, replace the dataset, and recompute every derived table
+ */
+export const useIngestDataIntake = <
+  TError = ErrorType<IngestResult>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof ingestDataIntake>>,
+    TError,
+    { data: BodyType<IngestRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof ingestDataIntake>>,
+  TError,
+  { data: BodyType<IngestRequest> },
+  TContext
+> => {
+  return useMutation(getIngestDataIntakeMutationOptions(options));
+};

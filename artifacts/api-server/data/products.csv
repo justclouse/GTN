@@ -1,0 +1,5 @@
+code,name,therapeutic_area,annual_cost_per_patient,primary_channels
+ONCS,Keytruda,Oncology,150000,"340B-heavy (~45%), Medicare, Commercial"
+CARD,Eliquis,Cardiology,5000,"Commercial-heavy, Medicare Part D, some Medicaid"
+NEUR,Ocrevus,Neurology,80000,"Mixed: Medicaid, Commercial, 340B"
+IMMU,Dupixent,Immunology,60000,"Commercial-heavy, copay-card-heavy"

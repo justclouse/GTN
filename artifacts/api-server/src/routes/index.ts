@@ -7,6 +7,7 @@ import aiRouter from "./ai";
 import quarterlyReviewRouter from "./quarterly-review";
 import auditPackRouter from "./audit-pack";
 import agentsRouter from "./agents";
+import dataIntakeRouter from "./dataIntake";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use(aiRouter);
 router.use(quarterlyReviewRouter);
 router.use(auditPackRouter);
 router.use(agentsRouter);
+router.use(dataIntakeRouter);
 
 export default router;

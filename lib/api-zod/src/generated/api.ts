@@ -1511,3 +1511,198 @@ export const GetOutcomeLearningResponse = zod.object({
     avgResidualDriftBps: zod.number(),
   }),
 });
+
+/**
+ * @summary Data intake status — input contract, current table counts, and recent ingestion runs
+ */
+export const GetDataIntakeStatusResponse = zod.object({
+  contract: zod.array(
+    zod.object({
+      key: zod.enum([
+        "products",
+        "sales",
+        "channel_sales",
+        "reserve_actuals",
+        "reserve_forecast",
+        "business_events",
+      ]),
+      filename: zod.string(),
+      title: zod.string(),
+      grain: zod.string(),
+      description: zod.string(),
+      columns: zod.array(
+        zod.object({
+          name: zod.string(),
+          type: zod.enum(["string", "number", "integer", "boolean", "enum"]),
+          required: zod.boolean(),
+          description: zod.string(),
+          enumValues: zod.array(zod.string()).optional(),
+        }),
+      ),
+    }),
+  ),
+  counts: zod.object({
+    products: zod.number(),
+    monthlyData: zod.number(),
+    reserveData: zod.number(),
+    channelData: zod.number(),
+    alerts: zod.number(),
+    businessEvents: zod.number(),
+  }),
+  lastRun: zod.union([
+    zod.object({
+      id: zod.number(),
+      source: zod.string(),
+      status: zod.string(),
+      productCount: zod.number(),
+      monthlyRowCount: zod.number(),
+      reserveRowCount: zod.number(),
+      channelRowCount: zod.number(),
+      alertCount: zod.number(),
+      eventCount: zod.number(),
+      note: zod.string(),
+      ranBy: zod.string().nullable(),
+      ranAt: zod.string(),
+    }),
+    zod.null(),
+  ]),
+  recentRuns: zod.array(
+    zod.object({
+      id: zod.number(),
+      source: zod.string(),
+      status: zod.string(),
+      productCount: zod.number(),
+      monthlyRowCount: zod.number(),
+      reserveRowCount: zod.number(),
+      channelRowCount: zod.number(),
+      alertCount: zod.number(),
+      eventCount: zod.number(),
+      note: zod.string(),
+      ranBy: zod.string().nullable(),
+      ranAt: zod.string(),
+    }),
+  ),
+});
+
+/**
+ * @summary Download the current CSV for one input file (usable as a template)
+ */
+export const GetDataIntakeTemplateParams = zod.object({
+  file: zod.enum([
+    "products",
+    "sales",
+    "channel_sales",
+    "reserve_actuals",
+    "reserve_forecast",
+    "business_events",
+  ]),
+});
+
+export const GetDataIntakeTemplateResponse = zod.object({
+  file: zod.enum([
+    "products",
+    "sales",
+    "channel_sales",
+    "reserve_actuals",
+    "reserve_forecast",
+    "business_events",
+  ]),
+  filename: zod.string(),
+  content: zod.string(),
+  rowCount: zod.number(),
+});
+
+/**
+ * @summary Validate a single uploaded CSV against the contract (no write)
+ */
+export const ValidateDataIntakeFileBody = zod.object({
+  file: zod.enum([
+    "products",
+    "sales",
+    "channel_sales",
+    "reserve_actuals",
+    "reserve_forecast",
+    "business_events",
+  ]),
+  content: zod.string(),
+});
+
+export const ValidateDataIntakeFileResponse = zod.object({
+  ok: zod.boolean(),
+  file: zod.enum([
+    "products",
+    "sales",
+    "channel_sales",
+    "reserve_actuals",
+    "reserve_forecast",
+    "business_events",
+  ]),
+  rowCount: zod.number(),
+  errors: zod.array(
+    zod.object({
+      row: zod.number(),
+      column: zod.string(),
+      message: zod.string(),
+    }),
+  ),
+});
+
+/**
+ * @summary Validate, replace the dataset, and recompute every derived table
+ */
+export const IngestDataIntakeBody = zod.object({
+  files: zod
+    .object({
+      products: zod.string().optional(),
+      sales: zod.string().optional(),
+      channel_sales: zod.string().optional(),
+      reserve_actuals: zod.string().optional(),
+      reserve_forecast: zod.string().optional(),
+      business_events: zod.string().optional(),
+    })
+    .describe(
+      "CSV content per input file. Files omitted fall back to the current dataset.",
+    ),
+  ranBy: zod.string().optional(),
+});
+
+export const IngestDataIntakeResponse = zod.object({
+  ok: zod.boolean(),
+  run: zod.union([
+    zod.object({
+      id: zod.number(),
+      source: zod.string(),
+      status: zod.string(),
+      productCount: zod.number(),
+      monthlyRowCount: zod.number(),
+      reserveRowCount: zod.number(),
+      channelRowCount: zod.number(),
+      alertCount: zod.number(),
+      eventCount: zod.number(),
+      note: zod.string(),
+      ranBy: zod.string().nullable(),
+      ranAt: zod.string(),
+    }),
+    zod.null(),
+  ]),
+  errorsByFile: zod.array(
+    zod.object({
+      file: zod.enum([
+        "products",
+        "sales",
+        "channel_sales",
+        "reserve_actuals",
+        "reserve_forecast",
+        "business_events",
+      ]),
+      errors: zod.array(
+        zod.object({
+          row: zod.number(),
+          column: zod.string(),
+          message: zod.string(),
+        }),
+      ),
+    }),
+  ),
+  message: zod.string(),
+});

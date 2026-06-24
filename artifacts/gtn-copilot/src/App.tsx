@@ -10,6 +10,7 @@ import ScenarioPlanner from "@/pages/scenario-planner";
 import QuarterlyReview from "@/pages/quarterly-review";
 import AuditPack from "@/pages/audit-pack";
 import About from "@/pages/about";
+import DataIntake from "@/pages/data-intake";
 import AgentCenter from "@/pages/agents/agent-center";
 import Sentinel from "@/pages/agents/sentinel";
 import Assumptions from "@/pages/agents/assumptions";
@@ -52,6 +53,7 @@ function Router() {
         />
         <Route path="/agents/variance-attribution" component={VarianceAttribution} />
         <Route path="/agents/outcomes" component={Outcomes} />
+        <Route path="/data-intake" component={DataIntake} />
         <Route path="/about" component={About} />
         <Route component={NotFound} />
       </Switch>

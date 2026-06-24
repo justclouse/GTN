@@ -20,6 +20,8 @@ tags:
     description: AI narrative generation
   - name: agents
     description: Reserve Intelligence Agents (Sentinel, Rate Adjustment, Variance Attribution, Outcome Learning)
+  - name: data-intake
+    description: File-driven data intake — contract, validation, and ingestion of the source datasets
 paths:
   /healthz:
     get:
@@ -679,6 +681,94 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OutcomeLearningResult"
+
+  /data-intake/status:
+    get:
+      operationId: getDataIntakeStatus
+      tags: [data-intake]
+      summary: Data intake status — input contract, current table counts, and recent ingestion runs
+      responses:
+        "200":
+          description: Data intake status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataIntakeStatus"
+
+  /data-intake/template/{file}:
+    get:
+      operationId: getDataIntakeTemplate
+      tags: [data-intake]
+      summary: Download the current CSV for one input file (usable as a template)
+      parameters:
+        - name: file
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/DataFileKey"
+      responses:
+        "200":
+          description: CSV content for the requested file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataIntakeTemplate"
+        "400":
+          description: Unknown file key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /data-intake/validate:
+    post:
+      operationId: validateDataIntakeFile
+      tags: [data-intake]
+      summary: Validate a single uploaded CSV against the contract (no write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ValidateFileRequest"
+      responses:
+        "200":
+          description: Validation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidateFileResult"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /data-intake/ingest:
+    post:
+      operationId: ingestDataIntake
+      tags: [data-intake]
+      summary: Validate, replace the dataset, and recompute every derived table
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IngestRequest"
+      responses:
+        "200":
+          description: Ingestion succeeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngestResult"
+        "400":
+          description: Validation failed — dataset not changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngestResult"
 
 components:
   schemas:
@@ -2356,3 +2446,229 @@ components:
         - approvedBy
         - approvedAt
         - rationale
+
+    DataFileKey:
+      type: string
+      enum:
+        - products
+        - sales
+        - channel_sales
+        - reserve_actuals
+        - reserve_forecast
+        - business_events
+
+    DataFileColumn:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum: [string, number, integer, boolean, enum]
+        required:
+          type: boolean
+        description:
+          type: string
+        enumValues:
+          type: array
+          items:
+            type: string
+      required: [name, type, required, description]
+
+    DataFileSpec:
+      type: object
+      properties:
+        key:
+          $ref: "#/components/schemas/DataFileKey"
+        filename:
+          type: string
+        title:
+          type: string
+        grain:
+          type: string
+        description:
+          type: string
+        columns:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataFileColumn"
+      required: [key, filename, title, grain, description, columns]
+
+    DataIntakeCounts:
+      type: object
+      properties:
+        products:
+          type: integer
+        monthlyData:
+          type: integer
+        reserveData:
+          type: integer
+        channelData:
+          type: integer
+        alerts:
+          type: integer
+        businessEvents:
+          type: integer
+      required: [products, monthlyData, reserveData, channelData, alerts, businessEvents]
+
+    IngestionRun:
+      type: object
+      properties:
+        id:
+          type: integer
+        source:
+          type: string
+        status:
+          type: string
+        productCount:
+          type: integer
+        monthlyRowCount:
+          type: integer
+        reserveRowCount:
+          type: integer
+        channelRowCount:
+          type: integer
+        alertCount:
+          type: integer
+        eventCount:
+          type: integer
+        note:
+          type: string
+        ranBy:
+          type: ["string", "null"]
+        ranAt:
+          type: string
+      required:
+        - id
+        - source
+        - status
+        - productCount
+        - monthlyRowCount
+        - reserveRowCount
+        - channelRowCount
+        - alertCount
+        - eventCount
+        - note
+        - ranBy
+        - ranAt
+
+    DataIntakeStatus:
+      type: object
+      properties:
+        contract:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataFileSpec"
+        counts:
+          $ref: "#/components/schemas/DataIntakeCounts"
+        lastRun:
+          oneOf:
+            - $ref: "#/components/schemas/IngestionRun"
+            - type: "null"
+        recentRuns:
+          type: array
+          items:
+            $ref: "#/components/schemas/IngestionRun"
+      required: [contract, counts, lastRun, recentRuns]
+
+    DataIntakeTemplate:
+      type: object
+      properties:
+        file:
+          $ref: "#/components/schemas/DataFileKey"
+        filename:
+          type: string
+        content:
+          type: string
+        rowCount:
+          type: integer
+      required: [file, filename, content, rowCount]
+
+    RowError:
+      type: object
+      properties:
+        row:
+          type: integer
+        column:
+          type: string
+        message:
+          type: string
+      required: [row, column, message]
+
+    ValidateFileRequest:
+      type: object
+      properties:
+        file:
+          $ref: "#/components/schemas/DataFileKey"
+        content:
+          type: string
+      required: [file, content]
+
+    ValidateFileResult:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        file:
+          $ref: "#/components/schemas/DataFileKey"
+        rowCount:
+          type: integer
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/RowError"
+      required: [ok, file, rowCount, errors]
+
+    IngestFileInput:
+      type: object
+      description: CSV content per input file. Files omitted fall back to the current dataset.
+      properties:
+        products:
+          type: string
+        sales:
+          type: string
+        channel_sales:
+          type: string
+        reserve_actuals:
+          type: string
+        reserve_forecast:
+          type: string
+        business_events:
+          type: string
+
+    IngestRequest:
+      type: object
+      properties:
+        files:
+          $ref: "#/components/schemas/IngestFileInput"
+        ranBy:
+          type: string
+      required: [files]
+
+    FileErrors:
+      type: object
+      properties:
+        file:
+          $ref: "#/components/schemas/DataFileKey"
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/RowError"
+      required: [file, errors]
+
+    IngestResult:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        run:
+          oneOf:
+            - $ref: "#/components/schemas/IngestionRun"
+            - type: "null"
+        errorsByFile:
+          type: array
+          items:
+            $ref: "#/components/schemas/FileErrors"
+        message:
+          type: string
+      required: [ok, run, errorsByFile, message]
